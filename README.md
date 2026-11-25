@@ -9,6 +9,7 @@
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.1+-777BB4?logo=php&logoColor=white)
 ![Git Flow](https://img.shields.io/badge/Workflow-Git%20Flow-F05032?logo=git&logoColor=white)
+[![CI](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions/workflows/ci.yml/badge.svg)](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions/workflows/ci.yml)
 
 | | |
 |---|---|
@@ -45,6 +46,11 @@
 15. [Diccionario de datos](#-15-diccionario-de-datos)
 16. [Instalación y ejecución local](#-16-instalación-y-ejecución-local)
 17. [Estructura del repositorio](#-17-estructura-del-repositorio)
+
+**Unidad 4 — Pruebas, liberación y despliegue**
+
+18. [Pruebas](#-18-pruebas)
+19. [Integración continua (CI)](#-19-integración-continua-ci)
 
 ---
 
@@ -907,6 +913,7 @@ ng serve                      # http://localhost:4200
 ```
 SHURI-Sistema-Gestion/
 ├── .github/
+│   ├── workflows/ci.yml             # Integración continua: pruebas del backend y del frontend
 │   ├── CODEOWNERS                   # Revisor obligatorio de los PR
 │   └── pull_request_template.md     # Plantilla de Pull Request
 ├── backend/                         # API REST — Laravel 10
@@ -934,6 +941,7 @@ SHURI-Sistema-Gestion/
 │   └── README.md                    # Prototipo, pantallas y sistema de diseño
 ├── docs/
 │   ├── api/endpoints.md             # Guía de la API para el frontend
+│   ├── pruebas/                     # Plan, casos, seguridad y registro de defectos
 │   ├── sprints/                     # Registro de sprints y análisis de riesgos
 │   └── diseno/                      # Prototipo exportado de Figma
 │       ├── 01-acceso/ … 06-portal-cliente/   # Pantallas por rol
@@ -943,6 +951,47 @@ SHURI-Sistema-Gestion/
 ├── .gitignore
 └── README.md
 ```
+
+---
+
+# 📙 UNIDAD 4 — Pruebas, Liberación y Despliegue
+
+## 🧪 18. Pruebas
+
+La estrategia completa está en [`docs/pruebas/`](docs/pruebas/):
+
+| Documento | Contenido |
+|---|---|
+| [Plan de pruebas](docs/pruebas/README.md) | Objetivos, alcance, tipos de prueba, herramientas, entorno, criterios de aceptación y responsables. |
+| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 33 casos con ID, precondiciones, pasos, resultado esperado y obtenido, más la trazabilidad de las 313 pruebas automatizadas a los requisitos. |
+| [Pruebas de seguridad](docs/pruebas/pruebas-de-seguridad.md) | 29 controles organizados según OWASP: autenticación, MFA, sesiones, autorización, inyección, XSS, CSRF, datos sensibles y auditoría. |
+| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | Defectos encontrados con severidad, pasos para reproducir, causa, resolución y estado. |
+
+**Resumen de las pruebas automatizadas**
+
+| Tipo | Herramienta | Cantidad | Resultado |
+|---|---|---:|---|
+| Unitarias del backend | PHPUnit | 6 | ✅ |
+| Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 307 | ✅ |
+| Seguridad (incluidas en las anteriores) | PHPUnit | 81 | ✅ |
+| Unitarias del frontend | Jasmine + Karma | 1 | ✅ |
+| **Total** | | **314** | **✅ 0 fallas** |
+
+```bash
+cd backend && php artisan test                                          # 313 pruebas
+cd frontend && npx ng test --watch=false --browsers=ChromeHeadless       # Karma
+```
+
+## ⚙️ 19. Integración continua (CI)
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en **GitHub Actions** en cada Pull Request hacia `develop` o `main` y en cada push a `develop`, `main`, `feature/*` y `fix/*`:
+
+| Trabajo | Pasos |
+|---|---|
+| **Backend · Laravel** | Levanta MySQL 8 en un contenedor → instala PHP 8.3 y las dependencias de Composer → prepara el `.env` de pruebas → `php artisan test`. |
+| **Frontend · Angular** | Instala Node 20 y las dependencias (`npm ci`) → `ng build --configuration production` → pruebas unitarias en Chrome headless con reporte de cobertura (se guarda como artefacto de la ejecución). |
+
+Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#74-definition-of-done)). Cada ejecución queda en la pestaña [Actions](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions) con su registro completo.
 
 ---
 
