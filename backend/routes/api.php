@@ -56,6 +56,8 @@ Route::prefix('v1')->group(function () {
         Route::get('auth/me', [StaffAuthController::class, 'me']);
         Route::post('auth/logout', [StaffAuthController::class, 'logout']);
         Route::put('auth/password', [StaffAuthController::class, 'changePassword']);
+        // Desbloquear la pantalla tras 30 min sin uso: confirma la contraseña sin abrir otra sesión
+        Route::post('auth/confirm-password', [StaffAuthController::class, 'confirmPassword'])->middleware('throttle:5,1');
         Route::put('auth/security-question', [PasswordRecoveryController::class, 'setQuestion']);
 
         // Multisesión: sesiones activas
@@ -72,6 +74,7 @@ Route::prefix('v1')->group(function () {
 
                 // AD7 Usuarios y permisos (RF-01, RF-14)
                 Route::get('roles', [UserController::class, 'roles']);
+                Route::put('roles/{role}', [UserController::class, 'updateRole'])->whereNumber('role');
                 Route::get('users', [UserController::class, 'index']);
                 Route::post('users', [UserController::class, 'store']);
                 Route::get('users/{user}', [UserController::class, 'show'])->whereNumber('user');
@@ -95,7 +98,9 @@ Route::prefix('v1')->group(function () {
                 Route::get('workshop/board', [AssignmentController::class, 'board']);
                 Route::get('technicians', [AssignmentController::class, 'technicians']);
                 Route::post('service-orders/{folio}/assign', [AssignmentController::class, 'assign']);
+                Route::post('service-orders/{folio}/priority', [AssignmentController::class, 'priority']);
             });
+            Route::post('service-orders/{folio}/notes', [AssignmentController::class, 'note'])->middleware('permission:orders.assign,orders.repair');
 
             // ── Taller: banco de trabajo del técnico (T2, T3 · RF-05) ──
             Route::middleware('permission:orders.repair')->prefix('my/orders')->group(function () {
@@ -105,6 +110,9 @@ Route::prefix('v1')->group(function () {
                 Route::post('{folio}/pause', [WorkbenchController::class, 'pause']);
                 Route::post('{folio}/resume', [WorkbenchController::class, 'resume']);
                 Route::post('{folio}/diagnosis', [WorkbenchController::class, 'diagnosis']);
+                Route::post('{folio}/finish', [WorkbenchController::class, 'finish']);
+                Route::post('{folio}/additional-damage', [WorkbenchController::class, 'additionalDamage']);
+                Route::post('{folio}/return-to-counter', [WorkbenchController::class, 'returnToCounter']);
             });
             Route::get('labor-levels', [WorkbenchController::class, 'laborLevels'])->middleware('permission:orders.repair,orders.quote');
 
@@ -114,6 +122,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('warranties/{folio}', [WarrantyController::class, 'show']);
             });
             Route::middleware('permission:orders.receive')->group(function () {
+                // C4: respuesta del cliente al presupuesto dada en mostrador o por teléfono (RF-07)
+                Route::post('service-orders/{folio}/quote-response', [QuoteController::class, 'counterResponse']);
                 Route::post('service-orders/{folio}/warranties', [WarrantyController::class, 'storeAtCounter']);
                 Route::post('warranties/{folio}/receive', [WarrantyController::class, 'receive']);
             });
@@ -161,6 +171,8 @@ Route::prefix('v1')->group(function () {
                 Route::post('quotes/{folio}/send', [QuoteController::class, 'send']);
                 Route::post('quotes/{folio}/return', [QuoteController::class, 'returnToTechnician']);
                 Route::post('service-orders/{folio}/release', [QuoteController::class, 'release']);
+                Route::post('service-orders/{folio}/confirm-no-repair', [QuoteController::class, 'confirmNoRepair']);
+                Route::post('service-orders/{folio}/return-to-technician', [QuoteController::class, 'returnOrder']);
             });
 
             // ── Inventario (C7, J6, AD4 · RF-02) ──
@@ -171,7 +183,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('inventory/movements', [MovementController::class, 'index']);
             });
             Route::post('products', [ProductController::class, 'store'])->middleware('permission:catalog.prices,inventory.stock_in');
-            Route::put('products/{product}', [ProductController::class, 'update'])->whereNumber('product')->middleware('permission:catalog.prices');
+            // Datos del producto: caja y jefe; costo y precio solo con catalog.prices (lo revisa el controlador)
+            Route::put('products/{product}', [ProductController::class, 'update'])->whereNumber('product')->middleware('permission:catalog.prices,inventory.stock_in');
             Route::post('inventory/stock-in', [MovementController::class, 'stockIn'])->middleware('permission:inventory.stock_in');
             Route::post('inventory/adjustments', [MovementController::class, 'adjust'])->middleware('permission:inventory.adjust');
 
@@ -207,6 +220,7 @@ Route::prefix('v1')->group(function () {
             });
             Route::middleware('permission:customers.manage')->group(function () {
                 Route::post('customers', [CustomerController::class, 'store']);
+                Route::put('customers/{customer}', [CustomerController::class, 'update'])->whereNumber('customer');
                 Route::post('customers/{customer}/temporary-password', [CustomerController::class, 'temporaryPassword'])->whereNumber('customer');
             });
 
@@ -279,6 +293,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('password.changed')->group(function () {
             Route::get('orders', [PortalOrderController::class, 'index']);
             Route::get('orders/{folio}', [PortalOrderController::class, 'show']);
+            Route::post('orders/{folio}/rating', [PortalOrderController::class, 'rate']);
 
             // Presupuesto: ver, aprobar o rechazar (RF-07)
             Route::get('orders/{folio}/quote', [PortalQuoteController::class, 'show']);

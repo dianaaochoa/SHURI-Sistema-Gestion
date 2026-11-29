@@ -81,7 +81,7 @@ Los errores de validación (`422`) traen además el detalle por campo, listo par
 
 ### Listas paginadas
 
-Las listas responden con `data`, `links` y `meta` (formato de Laravel) y aceptan `?page=`. Las de órdenes, mis equipos, productos, kardex, turnos de caja, ventas y usuarios aceptan además `?per_page=` (5 a 100; 20 por defecto, 30 en el kardex). Las de garantías, solicitudes de refacción, pedidos, compras y facturas traen 30 por página fijos.
+Las listas responden con `data`, `links` y `meta` (formato de Laravel) y aceptan `?page=`. Las de órdenes, mis equipos, productos, kardex, turnos de caja, ventas y usuarios aceptan además `?per_page=` (5 a 100, hasta 500 en órdenes; 20 por defecto, 30 en el kardex). Las de garantías, solicitudes de refacción, pedidos, compras y facturas traen 30 por página fijos.
 
 ```json
 { "data": [ "…" ], "meta": { "current_page": 1, "last_page": 3, "total": 52 } }
@@ -351,7 +351,19 @@ Permiso: `customers.manage` u `orders.receive`. Busca por nombre, teléfono o co
 }
 ```
 
-`GET /customers/{id}` incluye además `devices` (sus equipos), para elegir uno en C5.
+Sin `search` trae **a todos** los clientes (C8). Cada uno incluye `address`, `city`, `postal_code`, `notes`, `created_at`, `portal_temporary_expires_at` y su resumen:
+
+```json
+"summary": { "active_orders": ["ready_for_pickup"], "last_visit": "2026-11-20T12:00:00-06:00", "total_spent": 1600, "visits": 3 }
+```
+
+`active_orders` son los códigos de estado de sus equipos que siguen en la sucursal.
+
+`GET /customers/{id}` responde `{ "data": { …cliente con devices… }, "history": { "orders": […], "sales": […] }, "portal_temporary_password": "Kt7mPq2x" | null }`: sus equipos (para elegir uno en C5), su historial de órdenes (con garantías) y compras (C8.3), y la contraseña temporal del portal para reimprimirla mientras no cree la suya.
+
+### `PUT /customers/{id}`
+
+C8 editar cliente (permiso `customers.manage`). Todos los campos son opcionales; teléfono y correo siguen siendo únicos.
 
 ### `POST /customers`
 
@@ -385,13 +397,17 @@ C5 Nueva orden (permiso `orders.receive`). Acepta un **cliente existente o uno n
   "intake_checklist": { "enciende": false, "pantalla": true },
   "device_pin": "1234",
   "priority": "high",
-  "promised_date": "2026-11-20"
+  "promised_date": "2026-11-20",
+  "deposit": 300,
+  "deposit_method": "cash"
 }
 ```
 
 Con un cliente y un equipo que ya existen: `"customer_id": 8, "device": { "id": 14 }`.
 
 `priority`: `low`, `normal`, `high` o `urgent`.
+
+**Anticipo (opcional):** `deposit` con `deposit_method` (`cash`, `card` o `transfer`; obligatorio si hay anticipo). Se cobra en el **turno abierto de la cajera** como una venta de tipo `deposit` (aparece en su corte como reparación), queda en `deposit` de la orden y se descuenta del saldo al entregar. Sin turno abierto responde `422` en `deposit` y no se registra nada.
 
 **Respuesta `201`:**
 
@@ -406,13 +422,11 @@ Con un cliente y un equipo que ya existen: `"customer_id": 8, "device": { "id": 
 
 `portal_access` solo viene **una vez** y solo si el cliente aún no tiene contraseña propia: es para **imprimirla en la hoja de recepción** (C11). Si ya tiene contraseña, viene `null`. El cliente recibe un correo con el folio y su acceso.
 
-> El **anticipo** todavía no se guarda aquí: se cobra en el punto de venta, ligado al turno de caja.
-
 ### `GET /service-orders` · `GET /service-orders/{folio}`
 
 C4 lista y detalle (permisos de mostrador, jefe o administrador).
 
-**Filtros:** `?search=` (folio, cliente, teléfono, equipo) · `?status=received` · `?technician_id=3` · `?unassigned=1` · `?active=1`
+**Filtros:** `?search=` (folio, cliente, teléfono, equipo) · `?status=received` · `?technician_id=3` · `?unassigned=1` · `?active=1` · `?per_page=` (hasta **500**: las pantallas de mostrador y del taller cargan todas las órdenes de una vez)
 
 **Una orden:**
 
@@ -448,11 +462,41 @@ C4 lista y detalle (permisos de mostrador, jefe o administrador).
   "created_at": "2026-11-11T10:00:00-06:00",
   "assigned_at": "2026-11-11T10:30:00-06:00",
   "ready_at": "2026-11-12T16:00:00-06:00",
-  "delivered_at": null
+  "delivered_at": null,
+  "labor_cost": 480,
+  "parts_cost": 820,
+  "location": "counter",
+  "sent_to_storage_at": null,
+  "storage_fee_waived": false,
+  "warranty_until": null,
+  "picked_up_by_name": null,
+  "delivered_by": null,
+  "quote": {
+    "folio": "COT-2026-00001", "type": "initial", "status": "approved",
+    "labor_amount": 580, "parts_amount": 820, "discount": 100, "total": 1300,
+    "valid_until": "2026-11-19", "sent_at": "2026-11-11T12:00:00-06:00", "answered_at": "2026-11-11T13:10:00-06:00",
+    "items": [ { "type": "part", "concept": "Pantalla Galaxy A54", "quantity": 1, "unit_price": 720 } ]
+  },
+  "warranty": null,
+  "logs": [
+    { "type": "intake", "description": "Equipo recibido en sucursal.", "visible_to_customer": true, "user": "Sofía Cajera", "created_at": "2026-11-11T10:00:00-06:00" }
+  ]
 }
 ```
 
 - `device_pin` solo aparece para quien repara (permiso `orders.repair`); los demás solo ven `has_device_pin`.
+- `quote` es el **último presupuesto** (inicial o `additional`) con sus conceptos, sin costos internos; `warranty`, la garantía más reciente (`status`, `ruling`, `extra_cost`…); `logs`, la bitácora completa en orden (`visible_to_customer: false` son notas internas).
+- `location`: `workshop`, `counter` o `storage` (bodega, [sección 19](#19-resguardo-y-abandono-j9)).
+
+### `POST /service-orders/{folio}/quote-response`
+
+C4.2 / C4.8 (permiso `orders.receive`): la cajera registra la respuesta que el cliente dio **en mostrador o por teléfono** al presupuesto pendiente (inicial o adicional). Hace lo mismo que aprobar o rechazar desde el portal ([sección 8](#8-cotización-y-liberación-j3-j8)), pero queda con el canal y el nombre de quien la registró.
+
+```json
+{ "approved": true, "channel": "phone", "comment": "Llamó para autorizar" }
+```
+
+`channel`: `counter` o `phone`. Responde la orden actualizada en `data`. Si la orden no tiene un presupuesto esperando respuesta: `422` con `code: NO_PENDING_QUOTE`.
 - `balance` solo aparece cuando el equipo espera recolección y no se ha pagado: `amount_due` es **lo que la cajera debe cobrar** en C6, y ya incluye el almacenaje (`storage_fee`) si pasaron los días de gracia ([sección 19](#19-resguardo-y-abandono-j9)).
 
 ---
@@ -487,12 +531,20 @@ Técnicos activos, **el menos ocupado primero** (modal de asignar en J2 y pantal
 ### `POST /service-orders/{folio}/assign`
 
 ```json
-{ "technician_id": 3, "priority": "urgent" }
+{ "technician_id": 3, "priority": "urgent", "promised_date": "2026-11-24", "notes": "Revisar también la bocina" }
 ```
 
-La primera asignación pasa la orden a **Asignado**; reasignar durante el diagnóstico conserva la etapa. No se pueden asignar órdenes listas, entregadas o en abandono.
+La primera asignación pasa la orden a **Asignado**; reasignar durante el diagnóstico conserva la etapa. No se pueden asignar órdenes listas, entregadas o en abandono. `promised_date` (hoy o después) es la fecha prometida al cliente; `notes` queda como **nota interna** en la bitácora (`type: note`, `visible_to_customer: false`). Responde la orden completa (con `logs`).
 
 **Errores `422`:** "Solo puedes asignar la orden a un técnico activo." · "La orden ya está asignada a Carlos Ruiz."
+
+### `POST /service-orders/{folio}/priority`
+
+J2.3 cambiar la prioridad (`orders.assign`): `{ "priority": "high" }` (`low`, `normal`, `high` o `urgent`). Queda una nota interna "Prioridad cambiada de Normal a Alta.". `422` si ya tiene esa prioridad o si la orden ya salió del taller.
+
+### `POST /service-orders/{folio}/notes`
+
+Nota interna en la bitácora (J2.3 jefe, T3 técnico · `orders.assign` u `orders.repair`): `{ "note": "Pieza pedida" }` (hasta 500 caracteres). No la ve el cliente. Un técnico **solo puede anotar en sus propias órdenes** (otra responde `404`). Responde `201` con la orden actualizada.
 
 ---
 
@@ -539,6 +591,24 @@ Sin reparación (pasa a **Sin reparación** y queda lista para devolverse):
 ```json
 { "outcome": "not_repairable", "diagnosis": "Placa con corto en el procesador.", "no_repair_reason": "No hay refacción de la placa." }
 ```
+
+### `POST /my/orders/{folio}/finish`
+
+T3.4 Equipo reparado: `{ "work_done": "Cambio de puerto de carga", "notes": "Tornillo extra" }`. La orden pasa a **Listo para recoger** en mostrador (`location: counter`), se cierra el cronómetro y el cliente recibe el correo. `work_done` queda en la bitácora visible ("Trabajo realizado: …"); `notes`, como nota interna.
+
+**`422`:** la orden no está en reparación, está en pausa, o tiene un presupuesto adicional sin resolver.
+
+### `POST /my/orders/{folio}/additional-damage`
+
+T3.5 Daño encontrado al reparar: `{ "description": "Flex de pantalla roto", "urgent": true }`. Deja un presupuesto **`additional` por cotizar** que el jefe ve en J3 (`GET /quotes/to-quote`, con `type: additional`). La orden sigue en reparación.
+
+Cuando el cliente responde el adicional (portal o `quote-response`): **aprobado** se suma a lo ya autorizado (`labor_cost` y `parts_cost`); **rechazado** la orden sigue en reparación solo con lo autorizado antes.
+
+### `POST /my/orders/{folio}/return-to-counter`
+
+T3.9 Presupuesto rechazado o sin reparación: el técnico arma el equipo y lo deja en mostrador (`location: counter`) para que caja lo entregue. `{ "notes": "Armado como llegó" }` (opcional). `422` si ya está en mostrador.
+
+> Todas las órdenes (`/service-orders` y `/my/orders`) traen `timer`: `{ "running": true, "started_at": "…", "worked_minutes": 42 }` (minutos de los tramos cerrados; si corre, se suma lo que va desde `started_at`). `GET /my/orders` acepta `?per_page=` hasta 500.
 
 ### `GET /labor-levels`
 
@@ -616,13 +686,29 @@ Cotizar y enviar al cliente. Refacciones y mano de obra **toman el precio del ca
 
 `out_of_stock: true` avisa que la refacción no tiene existencias. `unit_cost` solo lo ve quien tiene `catalog.view_costs`.
 
+- **Refacción por SKU:** en lugar de `product_id` se puede mandar `{ "type": "part", "sku": "PAN-A54", "concept": "Pantalla", "unit_price": 720, "quantity": 1 }`. Si el SKU está en el catálogo se usa su precio; si no, se cotiza como **pieza fuera de catálogo** con el `concept` y el `unit_price` capturados (queda con `out_of_stock: true`).
+- `valid_days` (1 a 60): vigencia que elige el jefe; si no viene, la de Configuración.
+- Un presupuesto **`additional`** (daño adicional, J3.4) se envía igual. El costo estimado de la orden queda como lo ya aprobado más el adicional.
+
 #### `POST /quotes/{folio}/return`
 
 Regresar al técnico para que revise el diagnóstico: `{ "reason": "Revisa también el flex de carga" }`. La orden vuelve a **En diagnóstico**; cuando el técnico diagnostica otra vez, se reutiliza el mismo presupuesto.
 
 #### `POST /service-orders/{folio}/release`
 
-J8 Liberar el equipo terminado: de **En reparación** a **Listo para recoger**. El cliente recibe el correo "Tu equipo está listo" y la respuesta trae la orden con su `balance.amount_due`.
+J8 Liberar el equipo terminado: de **En reparación** a **Listo para recoger**. El cliente recibe el correo "Tu equipo está listo" y la respuesta trae la orden con su `balance.amount_due`. (El técnico también lo hace al terminar con `POST /my/orders/{folio}/finish`.)
+
+#### `POST /service-orders/{folio}/return-to-technician`
+
+J3.2 / J3.3 Regresar al técnico con una pregunta, por folio de la orden: `{ "reason": "¿Probaste con otra batería?" }`.
+- Si hay un presupuesto inicial por cotizar, hace lo mismo que `POST /quotes/{folio}/return`.
+- Si la orden está **Sin reparación** y el jefe no la ha confirmado, vuelve a **En diagnóstico** (se borra `no_repair_reason`).
+
+`422` si no hay nada que regresar.
+
+#### `POST /service-orders/{folio}/confirm-no-repair`
+
+J3.3 Confirmar que el equipo no tiene reparación: `{ "charge_inspection": true, "message": "No hay placa disponible." }`. Guarda si se cobra la revisión (`balance.inspection_fee`), deja en la bitácora visible "Sin reparación confirmada por el jefe de taller · …" y manda al cliente el correo para recogerlo. `422` si la orden no está sin reparación o ya se confirmó.
 
 ### Cliente
 
@@ -672,7 +758,7 @@ Ver [sección 12](#12-portal-del-cliente-p1-p2-p4): `GET /portal/orders/{folio}/
 }
 ```
 
-`purchase_price` y `margin` solo aparecen con el permiso `catalog.view_costs`. `GET /products/{id}` trae además `recent_movements` (los últimos 10 del kardex).
+`purchase_price` y `margin` solo aparecen con el permiso `catalog.view_costs`. La lista trae además `supplier` (`{ "id", "name" }` o `null`) e `image_path`, y acepta `?per_page=` hasta 500 (las pantallas cargan el catálogo completo). `GET /products/{id}` trae además `recent_movements` (los últimos 10 del kardex).
 
 ### `POST /products` · `PUT /products/{id}`
 
@@ -688,6 +774,7 @@ Ver [sección 12](#12-portal-del-cliente-p1-p2-p4): `GET /portal/orders/{folio}/
 - El SKU se guarda en mayúsculas. SKU y código de barras son únicos.
 - `initial_stock` solo en el alta: entra al kardex como movimiento de entrada.
 - En `PUT` todo es opcional, **el stock no se edita** (solo con entradas o ajustes), y se puede mandar `price_change_reason`: cada cambio de precio queda en el historial.
+- `PUT` lo pueden usar caja y el jefe (`inventory.stock_in`) para corregir los datos del producto (nombre, código, ubicación, mínimo, proveedor). **`purchase_price` y `sale_price` solo con `catalog.prices`** (administrador); sin ese permiso responde `422` en `sale_price`.
 
 ### `POST /inventory/stock-in`
 
@@ -713,7 +800,7 @@ Las dos responden `201`:
 
 ### `GET /inventory/movements`
 
-C7.6 Kardex. Filtros: `?product_id=` · `?type=sale` · `?from=2026-11-01` · `?to=2026-11-30`
+C7.6 Kardex. Filtros: `?product_id=` · `?type=sale` · `?from=2026-11-01` · `?to=2026-11-30` · `?per_page=` (hasta 500). El historial de ajustes de C7.4 son los movimientos `adjustment` y `shrinkage`; el "uso interno" se registra como ajuste con el motivo `Uso interno: …`.
 
 `type`: `stock_in` (Entrada), `adjustment` (Ajuste), `sale` (Venta), `workshop_use` (Uso en taller), `sale_return`, `workshop_return`, `supplier_return`, `shrinkage` (Merma). Cada movimiento trae `previous_stock` y `new_stock`; las ventas traen `sale_id` y el uso en taller `service_order_folio`.
 
@@ -734,7 +821,9 @@ La cajera solo ve y opera **sus** turnos; el administrador ve todos y puede cerr
 
 ### `GET /cash-registers`
 
-`{ "data": [ { "id": 1, "name": "Caja 01", "location": "Mostrador principal", "default_opening_amount": "1000.00", "shifts": "Matutino · Vespertino" } ] }`
+`{ "data": [ { "id": 1, "name": "Caja 01", "location": "Mostrador principal", "default_opening_amount": "1000.00", "shifts": "Matutino · Vespertino", "open_shift": null } ] }`
+
+`open_shift` es el turno abierto en esa caja, **de quien sea**: `{ "id", "shift", "opened_at", "opening_amount", "cashier": { "id", "name" } }`. Sirve para avisar que otra cajera dejó la caja abierta (C1.7).
 
 ### `GET /cash-shifts/current`
 
@@ -766,10 +855,14 @@ Todas las respuestas de caja traen el turno y su **resumen en vivo**:
   "summary": {
     "opening_amount": 1000, "cash_sales": 1300, "card_sales": 900, "transfer_sales": 0,
     "cash_in": 0, "cash_out": 200, "cash_refunds": 0, "cash_supplier_payments": 0,
-    "expected_cash": 2100
+    "expected_cash": 2100,
+    "sales_count": 3, "products_total": 900, "products_count": 2, "repairs_total": 1300, "repairs_count": 1,
+    "cash_out_count": 1, "cash_in_count": 0
   }
 }
 ```
+
+El desglose separa las **ventas de productos** (`products_*`) de las **entregas de equipos** (`repairs_*`: liquidación de órdenes, costo extra de garantías y almacenaje). `GET /cash-shifts` trae el mismo `summary` en cada turno, para el historial de cortes.
 
 ### `POST /cash-shifts/{id}/movements`
 
@@ -793,7 +886,13 @@ Guarda el efectivo esperado, lo contado, la diferencia y lo que se entrega (`cas
 
 ### `POST /cash-shifts/{id}/review`
 
-AD3: el administrador revisa un corte cerrado: `{ "comment": "Faltante descontado de nómina" }`. El turno pasa a `reviewed`.
+AD3: el administrador revisa un corte cerrado:
+
+```json
+{ "decision": "deduct", "comment": "Faltante descontado de nómina" }
+```
+
+`decision` (opcional; para cortes con diferencia): `deduct` (se descuenta a la cajera), `absorb` (lo absorbe el negocio) o `investigate` (en investigación). Con `deduct` o `absorb` el turno pasa a `reviewed`; con `investigate` sigue `closed` para volver a revisarlo. La respuesta trae `review_decision`, `reviewed_by` y `closed_by` (quién hizo el corte).
 
 ### `GET /cash-shifts` · `GET /cash-shifts/{id}`
 
@@ -827,7 +926,9 @@ C2 Cobrar el ticket y C6 Entregar equipos. Un solo endpoint para todo: si algo f
 - **Productos:** el precio sale del catálogo (no se envía). `discount_pct` es opcional.
 - **Órdenes de taller:** se cobra su `balance.amount_due`, que ya incluye el almacenaje si pasaron los días de gracia. La orden queda pagada y pasa a **Entregado**; se calcula su garantía. Solo órdenes que esperan recolección y no están pagadas; una orden **en abandono** solo si `allow_delivery_when_abandoned` está en `1` ([sección 19](#19-resguardo-y-abandono-j9)).
 - **Garantías con costo extra:** `{ "type": "warranty", "folio": "GAR-2026-00001" }` cobra el `extra_cost` de una garantía terminada y la marca como **entregada** ([sección 16](#16-garantías-p3-c4-j4-t4)).
+- **Producto temporal (C2.7):** `{ "type": "custom", "description": "Funda genérica", "unit_price": 150, "quantity": 2, "discount_pct": 0 }`. Algo que no está en el catálogo: `unit_price` con IVA, queda como renglón `custom_item` y **no sale del inventario**.
 - **Pagos:** `cash`, `card` o `transfer`, y se pueden combinar. **Deben sumar exactamente el total.** En efectivo, `amount_received` calcula el cambio.
+- **Un solo pago sin `amount`:** se cobra exactamente el total que calcula el servidor (así el descuento a toda la venta no falla por centavos). En un pago mixto cada parte lleva su monto (`422` en `payments.N.amount`).
 - **Descuento (RF-14):** si supera el máximo del usuario (`user.max_discount_pct`), hay que mandar `authorization` con el usuario y la **clave de autorización** de un superior. Sin ella responde `422` en `errors.authorization`.
 
 **Respuesta `201` (ticket):**
@@ -864,7 +965,7 @@ Los precios incluyen IVA: `subtotal − discount + tax = total`.
 
 ### `GET /sales` · `GET /sales/{folio}`
 
-C3 Ventas y C11 reimprimir ticket. La cajera ve **sus** ventas; con `reports.view` se ven todas. Filtros: `?search=` (folio) · `?from=` · `?to=` · `?cash_shift_id=`
+C3 Ventas y C11 reimprimir ticket. La cajera ve **sus** ventas; con `reports.view` se ven todas. Filtros: `?search=` (folio) · `?from=` · `?to=` · `?cash_shift_id=` · `?per_page=` (hasta 500). Cada venta trae sus renglones (`items`, con `type`: `product`, `service_order`, `additional_charge`, `custom_item`…) y sus pagos.
 
 Para facturar una venta, ver la [sección 20](#20-facturación-simulada-c3-ad6-p42).
 
@@ -907,6 +1008,20 @@ P1 Mis equipos (`?active=1` oculta los entregados):
 ```
 
 `amount_due` es lo que pagará al recoger (0 mientras no esté listo), con el almacenaje incluido. `free_pickup_until` es el último día sin costo y `abandonment_date` la fecha en que pasaría a abandono. Si `has_pending_quote` es `true`, mostrar el aviso de presupuesto por aprobar.
+
+### `GET /portal/orders?include=detail`
+
+Cada orden **completa**, con el mismo formato que `GET /service-orders/{folio}` del personal ([sección 5](#5-recepción-y-clientes-c4-c5-c8)), para que el portal use el mismo modelo. Es lo que usan P1, P2 y P3. Diferencias:
+
+- Sin `device_pin`, `has_device_pin`, `timer`, `labor_level_id`, `estimated_minutes` ni `intake_checklist`.
+- `technician.name`, `received_by` y `delivered_by` llevan **solo el nombre de pila**.
+- `logs` trae solo lo que se le mostró al cliente (`visible_to_customer: true`), sin el nombre de quién lo escribió.
+- `quote` es el último presupuesto que el cliente **ya recibió** (`pending`, `approved`, `rejected` o `expired`), con `customer_note` y sus conceptos sin costos; el borrador del jefe no aparece.
+- `rating`: `{ "stars": 4, "tags": ["Rapidez"], "comment": "…", "rated_at": "…" }` o `null`.
+
+### `POST /portal/orders/{folio}/rating`
+
+P2.11 Calificar el servicio: `{ "stars": 4, "tags": ["Rapidez", "Buen trato"], "comment": "Muy bien" }` (`stars` de 1 a 5, hasta 10 etiquetas, comentario de hasta 300 caracteres). Solo con el equipo **entregado** y **una sola vez** (`422` si no). Responde la orden con su `rating`. Queda en la bitácora como nota interna.
 
 ### `GET /portal/orders/{folio}`
 
@@ -969,6 +1084,13 @@ P4 Información de la sucursal:
 ## 13. Usuarios y permisos (AD7)
 
 Requisitos: RF-01, RF-14. Todas las rutas piden el permiso **`users.manage`** (administrador).
+
+**Super usuario** (`role.slug: "super_admin"`): está por encima del administrador y tiene **todos** los permisos. En el frontend usa las pantallas del administrador (`super_admin` → `administrador`); el menú muestra "Super usuario".
+
+- Solo existe una cuenta y se crea en el servidor con `php artisan shuri:create-superuser <usuario> <correo> "<nombre>"`. Desde estas rutas **nadie** puede asignar ese rol (`422` en `role_id`).
+- Un administrador **no ve** al super usuario en `GET /users` ni su rol en `GET /roles`, y cualquier acción sobre su cuenta (ver, editar, dar de baja, contraseña temporal, desbloquear, sesiones) responde `404`.
+- Tras 3 intentos fallidos su cuenta se bloquea **15 minutos** (no "hasta que el administrador la desbloquee", porque nadie más puede hacerlo).
+- Si olvida su contraseña: `php artisan shuri:reset-superuser` en el servidor la regresa a su primer ingreso (contraseña temporal nueva, sin pregunta secreta y sin sesiones).
 
 ### `GET /users`
 
@@ -1109,9 +1231,29 @@ Matriz de permisos (AD7.3): qué puede hacer cada rol y con qué límite.
         { "code": "pos.discount", "name": "Aplicar descuentos", "module": "cash", "limit_pct": 10, "scope": null }
       ]
     }
+  ],
+  "permissions": [
+    { "code": "pos.sell", "name": "Cobrar en punto de venta", "module": "cash" }
   ]
 }
 ```
+
+`permissions` es el catálogo completo (las filas de la matriz), aunque ningún rol tenga alguno.
+
+### `PUT /roles/{id}`
+
+AD7.3 Guardar los permisos de un rol. Se manda la lista **completa** de códigos que debe tener:
+
+```json
+{ "permissions": ["pos.sell", "pos.discount", "cash.shift"], "discount_limit_pct": 15 }
+```
+
+- `discount_limit_pct` (opcional): descuento máximo del permiso `pos.discount` para ese rol (hasta 20 % si no es administrador).
+- Los permisos que se quedan conservan su límite y su alcance (por ejemplo, la cajera recibe mercancía "contra pedido").
+- **Errores `422`:** el administrador no puede perder `users.manage` · descuento arriba del tope · código que no existe. El rol del super usuario no se edita (`404` para el administrador).
+- Cada cambio queda en la auditoría. Aplica desde la siguiente petición de cada usuario.
+
+**Campos extra de cada empleado** (`GET /users`): `has_security_question` y `password_help_requested_at`. Este último es la fecha en que el empleado **no pudo recuperar su contraseña en línea** (no tiene pregunta secreta o la falló 3 veces) y necesita que el administrador le asigne una temporal. Se limpia al asignársela.
 
 ---
 
@@ -1307,8 +1449,10 @@ Si la cajera la registra en mostrador, empieza ya como `received`. El cliente re
 
 | Endpoint | Para qué |
 |---|---|
-| `POST /service-orders/{folio}/warranties` con `{ "reason": "…" }` | C4 Registrar la garantía en mostrador (queda `received`) |
+| `POST /service-orders/{folio}/warranties` con `{ "reason": "…" }` | C4 Registrar la garantía en mostrador |
 | `POST /warranties/{folio}/receive` | Recibir el equipo de una garantía pedida en el portal |
+
+Al recibir el equipo (en mostrador o desde el portal), si el técnico que hizo la reparación **sigue activo**, la garantía pasa directo a **`in_review`** con él (C4.5); si no, queda `received` y el jefe la asigna.
 | `POST /warranties/{folio}/deliver` | Entregar **sin costo** (`finished` sin costo extra, o `rejected`) |
 | `POST /sales` con `{ "type": "warranty", "folio": "GAR-…" }` | Cobrar el costo extra y entregar ([sección 11](#11-punto-de-venta-y-entrega-c2-c3-c6)) |
 | `GET /warranties?status=` · `GET /warranties/{folio}` | Lista y detalle |
@@ -1331,8 +1475,10 @@ Si la cajera la registra en mostrador, empieza ya como `received`. El cliente re
 | Endpoint | Para qué |
 |---|---|
 | `GET /my/warranties` | T4 Garantías asignadas |
-| `POST /my/warranties/{folio}/review` con `{ "report": "…" }` | Reporte de la revisión (pasa a `awaiting_ruling`) |
+| `POST /my/warranties/{folio}/review` con `{ "report": "…" }` | Reporte de la revisión (pasa a `awaiting_ruling`). El frontend manda el formulario de T4 como JSON (hallazgo, relación, mal uso, recomendación…) |
 | `POST /my/warranties/{folio}/finish` | Terminar la reparación (pasa a `finished`) |
+
+> La orden de servicio (`GET /service-orders/{folio}` y `/my/orders`) trae su garantía más reciente en `warranty`, con `technician_review` y `technician_id` para el personal; el portal no los recibe.
 
 ---
 

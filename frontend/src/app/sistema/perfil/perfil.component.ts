@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { AuthService } from '../../acceso/auth.service';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { AuthService, SesionActiva } from '../../acceso/auth.service';
 import { REQUISITOS } from '../../acceso/contrasena';
 import { formatearFechaCorta, formatearHora } from '../../compartido/formato';
 import { CajaService } from '../../cajera/caja.service';
@@ -28,6 +29,8 @@ export class PerfilComponent implements AfterViewInit {
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Desde "Cambiar contraseña" del menú de usuario se enfoca el formulario. */
   private readonly aCambiar = inject(Router).url.endsWith('/cambiar-contrasena');
+  /** Desde el aviso "Configura tu pregunta secreta" se baja a esa sección. */
+  private readonly aPregunta = inject(ActivatedRoute).snapshot.fragment === 'pregunta-secreta';
 
   protected readonly sesion = this.auth.sesion;
   protected readonly perfil = this.auth.perfil();
@@ -86,6 +89,12 @@ export class PerfilComponent implements AfterViewInit {
 
   ngAfterViewInit(): void {
     if (this.aCambiar) setTimeout(() => this.elemento.nativeElement.querySelector<HTMLInputElement>('#perfil-actual')?.focus());
+    if (this.aPregunta) {
+      setTimeout(() => {
+        this.elemento.nativeElement.querySelector('#pregunta-secreta')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        this.elemento.nativeElement.querySelector<HTMLSelectElement>('#perfil-pregunta')?.focus({ preventScroll: true });
+      });
+    }
   }
 
   protected escribir(campo: 'actual' | 'nueva' | 'repetida', valor: string): void {
@@ -109,6 +118,112 @@ export class PerfilComponent implements AfterViewInit {
       this.repetida.set('');
       this.intentado.set(false);
       this.listo.set(true);
+    });
+  }
+
+  // ---------- Mis sesiones (multisesión: dispositivos con sesión abierta) ----------
+  protected readonly sesiones = signal<SesionActiva[]>([]);
+  protected readonly cargandoSesiones = signal(true);
+  protected readonly cerrandoSesion = signal<number | 'todas' | null>(null);
+  protected readonly avisoSesiones = signal<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
+  protected readonly otrasSesiones = computed(() => this.sesiones().filter((s) => !s.actual).length);
+
+  constructor() {
+    this.cargarSesiones();
+  }
+
+  private cargarSesiones(): void {
+    this.cargandoSesiones.set(true);
+    this.auth.sesionesActivas().subscribe({
+      next: (lista) => {
+        this.sesiones.set(lista);
+        this.cargandoSesiones.set(false);
+      },
+      error: () => {
+        this.cargandoSesiones.set(false);
+        this.avisoSesiones.set({ tipo: 'error', texto: 'No se pudieron cargar tus sesiones.' });
+      },
+    });
+  }
+
+  /** "Chrome · Windows" o el nombre que se le dio al dispositivo. */
+  protected nombreDispositivo(s: SesionActiva): string {
+    return s.dispositivo || [s.navegador, s.sistema].filter(Boolean).join(' · ') || 'Dispositivo desconocido';
+  }
+
+  /** "Hoy 09:02", "12 nov 18:40" */
+  protected cuando(iso: string | null): string {
+    if (!iso) return '—';
+    const f = new Date(iso);
+    const dia = f.toDateString() === new Date().toDateString() ? 'Hoy' : formatearFechaCorta(f);
+    return `${dia} ${formatearHora(f)}`;
+  }
+
+  protected cerrarSesionDe(s: SesionActiva): void {
+    if (this.cerrandoSesion()) return;
+    this.cerrandoSesion.set(s.id);
+    this.auth.cerrarSesionRemota(s.id).subscribe((r) => {
+      this.cerrandoSesion.set(null);
+      this.avisoSesiones.set({ tipo: r.ok ? 'exito' : 'error', texto: r.ok ? `Se cerró la sesión en ${this.nombreDispositivo(s)}.` : r.mensaje });
+      if (r.ok) this.sesiones.update((lista) => lista.filter((x) => x.id !== s.id));
+    });
+  }
+
+  protected cerrarOtras(): void {
+    if (this.cerrandoSesion() || !this.otrasSesiones()) return;
+    this.cerrandoSesion.set('todas');
+    this.auth.cerrarOtrasSesiones().subscribe((r) => {
+      this.cerrandoSesion.set(null);
+      this.avisoSesiones.set({ tipo: r.ok ? 'exito' : 'error', texto: r.mensaje });
+      if (r.ok) this.sesiones.update((lista) => lista.filter((x) => x.actual));
+    });
+  }
+
+  // ---------- Pregunta secreta (para recuperar la contraseña en línea, A.3) ----------
+  protected readonly preguntas = toSignal(this.auth.preguntasSecretas(), { initialValue: [] });
+  protected readonly pregunta = signal('');
+  protected readonly respuesta = signal('');
+  protected readonly contrasenaPregunta = signal('');
+  private readonly intentadoPregunta = signal(false);
+  protected readonly guardandoPregunta = signal(false);
+  private readonly errorApiPregunta = signal<string | null>(null);
+  protected readonly preguntaLista = signal(false);
+
+  private readonly erroresPregunta = computed(() => {
+    const e: Record<string, string> = {};
+    if (!this.pregunta()) e['pregunta'] = 'Elige una pregunta.';
+    const largo = this.respuesta().trim().length;
+    if (!largo) e['respuesta'] = 'Escribe tu respuesta.';
+    else if (largo < 3 || largo > 100) e['respuesta'] = 'La respuesta debe tener entre 3 y 100 caracteres.';
+    if (!this.contrasenaPregunta()) e['contrasena'] = 'Escribe tu contraseña actual.';
+    return e;
+  });
+
+  protected errorDePregunta(campo: 'pregunta' | 'respuesta' | 'contrasena'): string | null {
+    if (campo === 'contrasena' && this.errorApiPregunta()) return this.errorApiPregunta();
+    return this.intentadoPregunta() ? (this.erroresPregunta()[campo] ?? null) : null;
+  }
+
+  protected escribirPregunta(campo: 'pregunta' | 'respuesta' | 'contrasenaPregunta', valor: string): void {
+    this[campo].set(valor);
+    this.preguntaLista.set(false);
+    if (campo === 'contrasenaPregunta') this.errorApiPregunta.set(null);
+  }
+
+  protected guardarPregunta(): void {
+    this.intentadoPregunta.set(true);
+    if (Object.keys(this.erroresPregunta()).length || this.guardandoPregunta()) return;
+    this.guardandoPregunta.set(true);
+    this.auth.guardarPregunta(this.contrasenaPregunta(), { pregunta: this.pregunta(), respuesta: this.respuesta() }).subscribe((r) => {
+      this.guardandoPregunta.set(false);
+      if (!r.ok) {
+        this.errorApiPregunta.set(r.mensaje ?? 'No se pudo guardar la pregunta.');
+        return;
+      }
+      this.respuesta.set('');
+      this.contrasenaPregunta.set('');
+      this.intentadoPregunta.set(false);
+      this.preguntaLista.set(true);
     });
   }
 }
