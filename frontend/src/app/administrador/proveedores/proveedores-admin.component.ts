@@ -76,9 +76,11 @@ export class ProveedoresAdminComponent {
 
   private estadoCompra(e: Entrada): { origen: string; pago: string; estado: { texto: string; tono: string } } {
     const origen = e.pedido ? `${e.pedido} · caja` : 'Entrada de caja';
-    if (e.pago !== 'credito') return { origen, pago: FORMAS_PAGO[e.pago].corto, estado: { texto: 'Pagado', tono: 'exito' } };
     const factura = this.servicio.porPagar().find((f) => f.entrada.folio === e.folio);
+    // Con la API también una transferencia puede seguir pendiente: manda el saldo
+    if (e.pago !== 'credito' && !factura) return { origen, pago: FORMAS_PAGO[e.pago].corto, estado: { texto: 'Pagado', tono: 'exito' } };
     if (!factura) return { origen, pago: 'Crédito', estado: { texto: 'Pagado', tono: 'exito' } };
+    if (e.pago !== 'credito') return { origen, pago: FORMAS_PAGO[e.pago].corto, estado: { texto: factura.pagado ? `Parcial ${formatearDinero(factura.saldo, true)}` : 'Por pagar', tono: 'advertencia' } };
     const vencida = factura.vence.getTime() < this.hoy.getTime();
     return {
       origen,

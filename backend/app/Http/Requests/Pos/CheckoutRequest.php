@@ -33,7 +33,9 @@ class CheckoutRequest extends FormRequest
             'items.*.picked_up_by_name' => ['nullable', 'string', 'max:150'],
 
             'payments' => ['nullable', 'array', 'max:5'],
-            'payments.*.method' => ['required', 'in:cash,card,transfer'],
+            'payments.*.method' => ['required', 'in:cash,card,transfer,credit_note'],
+            // C3 · nota de crédito de una devolución, usada como forma de pago
+            'payments.*.credit_note_folio' => ['required_if:payments.*.method,credit_note', 'nullable', 'string', 'max:20'],
             // Con un solo pago, el monto puede omitirse: se cobra el total que calcula el servidor
             'payments.*.amount' => ['nullable', 'numeric', 'min:0.01', 'max:999999.99'],
             'payments.*.amount_received' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
@@ -64,6 +66,7 @@ class CheckoutRequest extends FormRequest
             'payments.*.amount' => 'monto',
             'payments.*.amount_received' => 'efectivo recibido',
             'payments.*.card_last4' => 'últimos 4 dígitos',
+            'payments.*.credit_note_folio' => 'folio de la nota de crédito',
             'authorization.username' => 'usuario que autoriza',
             'authorization.code' => 'clave de autorización',
         ];

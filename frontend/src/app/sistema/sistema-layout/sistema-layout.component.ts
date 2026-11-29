@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AuthService } from '../../acceso/auth.service';
+import { ConfiguracionService } from '../../administrador/configuracion.service';
 import { NAVEGACION } from '../navegacion';
 import { BloqueoSesionComponent } from '../bloqueo-sesion/bloqueo-sesion.component';
 import { VistaImpresionComponent } from '../../cajera/documentos/vista-impresion/vista-impresion.component';
@@ -117,6 +118,8 @@ export class SistemaLayoutComponent {
   protected readonly menuMovil = signal(false);
   protected readonly avisos = signal(false);
   protected readonly notificaciones = inject(NotificacionesService);
+  /** Se crea aquí para que cualquier rol cargue la configuración (GET /settings) y la usen tickets y documentos. */
+  private readonly configuracion = inject(ConfiguracionService);
   private readonly sesion = inject(AuthService).sesion;
   protected readonly esJefe = computed(() => this.sesion()?.rol === 'jefe-tecnicos');
 

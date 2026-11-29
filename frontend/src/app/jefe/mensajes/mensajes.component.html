@@ -6,10 +6,13 @@
     </div>
     <label class="interruptor" [class.interruptor--apagado]="!servicio.disponible()">
       <span>{{ servicio.disponible() ? 'Disponible hoy' : 'No disponible hoy' }}</span>
-      <input type="checkbox" role="switch" [checked]="servicio.disponible()" (change)="servicio.disponible.set($any($event.target).checked)" />
+      <input type="checkbox" role="switch" [checked]="servicio.disponible()" (change)="servicio.cambiarDisponible($any($event.target).checked)" />
     </label>
   </header>
 
+  @if (servicio.error(); as mensaje) {
+    <p class="aviso aviso--error" role="alert">{{ mensaje }}</p>
+  }
   @if (!servicio.disponible()) {
     <p class="aviso aviso--advertencia no-disponible" role="status">
       <img src="assets/inventario/alert-advertencia.svg" width="16" height="16" alt="" />

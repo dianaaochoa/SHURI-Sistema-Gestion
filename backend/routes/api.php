@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\AuditLogController;
+use App\Http\Controllers\Api\Admin\ConfigurationController;
+use App\Http\Controllers\Api\Admin\ReportController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Admin\UserLockController;
 use App\Http\Controllers\Api\Admin\UserSessionController;
@@ -20,6 +23,7 @@ use App\Http\Controllers\Api\Portal\PortalOrderController;
 use App\Http\Controllers\Api\Portal\PortalQuoteController;
 use App\Http\Controllers\Api\Portal\PortalWarrantyController;
 use App\Http\Controllers\Api\Pos\SaleController;
+use App\Http\Controllers\Api\Pos\SaleReturnController;
 use App\Http\Controllers\Api\Purchasing\PurchasingController;
 use App\Http\Controllers\Api\Workshop\AssignmentController;
 use App\Http\Controllers\Api\Workshop\CustomerController;
@@ -207,6 +211,32 @@ Route::prefix('v1')->group(function () {
                 Route::post('sales', [SaleController::class, 'store']);
                 Route::get('sales', [SaleController::class, 'index']);
                 Route::get('sales/{folio}', [SaleController::class, 'show']);
+                Route::get('credit-notes', [SaleReturnController::class, 'creditNotes']);
+            });
+            // C3 · cancelar y devolver (RF-03)
+            Route::post('sales/{folio}/cancel', [SaleReturnController::class, 'cancel'])->middleware('permission:pos.cancel_sale');
+            Route::post('sales/{folio}/returns', [SaleReturnController::class, 'store'])->middleware('permission:pos.refund');
+
+            // ── Configuración del negocio y del taller (AD9, J9) ──
+            Route::get('settings', [ConfigurationController::class, 'show']);
+            Route::middleware('permission:settings.edit,orders.quote')->group(function () {
+                Route::put('settings', [ConfigurationController::class, 'update']);
+                Route::put('labor-levels', [ConfigurationController::class, 'laborLevels']);
+            });
+            Route::middleware('permission:settings.edit')->group(function () {
+                Route::put('cash-registers/{cashRegister}', [ConfigurationController::class, 'cashRegister'])->whereNumber('cashRegister');
+                Route::put('message-templates/{code}', [ConfigurationController::class, 'messageTemplate']);
+            });
+            Route::put('quick-replies', [ConfigurationController::class, 'quickReplies'])->middleware('permission:settings.edit,chat.reply');
+
+            // ── Bitácora del personal (AD8) ──
+            Route::get('audit-logs', [AuditLogController::class, 'index'])->middleware('permission:audit.view');
+
+            // ── Reportes (C9, AD1, AD2 · vistas v_daily_revenue y v_technician_performance) ──
+            Route::middleware('permission:reports.view')->group(function () {
+                Route::get('reports/daily-revenue', [ReportController::class, 'dailyRevenue']);
+                Route::get('reports/technicians', [ReportController::class, 'technicians']);
+                Route::get('reports/ratings', [ReportController::class, 'ratings']);
             });
 
             // ── Notificaciones internas (campanita) ──

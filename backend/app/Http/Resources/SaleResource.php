@@ -33,6 +33,7 @@ class SaleResource extends JsonResource
             'tax' => (float) $this->tax,
             'total' => (float) $this->total,
             'items' => $this->whenLoaded('saleItems', fn () => $this->saleItems->map(fn ($item) => [
+                'id' => $item->id,
                 'type' => $item->type,
                 'description' => $item->description,
                 'product_id' => $item->product_id,
@@ -42,6 +43,7 @@ class SaleResource extends JsonResource
                 'discount_pct' => (float) $item->discount_pct,
                 'discount_amount' => (float) $item->discount_amount,
                 'subtotal' => (float) $item->subtotal,
+                'returned_quantity' => $item->returned_quantity,
             ])),
             'payments' => $this->whenLoaded('payments', fn () => $this->payments->map(fn ($p) => [
                 'method' => $p->method,
@@ -51,7 +53,25 @@ class SaleResource extends JsonResource
                 'change_given' => $p->change_given !== null ? (float) $p->change_given : null,
                 'card_last4' => $p->card_last4,
                 'reference' => $p->reference,
+                'credit_note_folio' => $p->relationLoaded('creditNote') ? $p->creditNote?->folio : null,
             ])),
+            // C3 · devoluciones de la venta (con su nota de crédito si se reembolsó así)
+            'returns' => $this->whenLoaded('saleReturns', fn () => $this->saleReturns->map(fn ($r) => [
+                'folio' => $r->folio,
+                'total' => (float) $r->total,
+                'refund_method' => $r->refund_method,
+                'reason' => $r->reason,
+                'credit_note_folio' => $r->creditNote?->folio,
+                'created_at' => $r->created_at?->toIso8601String(),
+                'items' => $r->relationLoaded('saleReturnItems') ? $r->saleReturnItems->map(fn ($i) => [
+                    'sale_item_id' => $i->sale_item_id,
+                    'quantity' => $i->quantity,
+                    'amount' => (float) $i->amount,
+                    'returns_to_inventory' => (bool) $i->returns_to_inventory,
+                ])->all() : [],
+            ])),
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'cancellation_reason' => $this->cancellation_reason,
             'change' => $this->whenLoaded('payments', fn () => (float) $this->payments->sum('change_given')),
             'paid_at' => $this->paid_at?->toIso8601String(),
             'created_at' => $this->created_at?->toIso8601String(),

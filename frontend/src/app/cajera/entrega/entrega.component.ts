@@ -268,15 +268,19 @@ export class EntregaComponent {
       if (cobrado > 0) partes.push(`cobrados ${formatearDinero(cobrado)} ${METODO_TEXTO[this.metodo()]}${'venta' in r && r.venta ? ` (venta ${r.venta})` : ''}`);
       if (tipo === 'normal') partes.push(`garantía hasta el ${diaMes(sumarDias(new Date().toISOString(), diasGarantia()))}`);
       const datos = this.factura();
-      if (datos) {
-        const folio = this.facturacion.timbrar({ cliente: o.cliente.nombre, rfc: datos.rfc, origen: `Orden ${o.folio}`, total: totalFactura, pidio: 'Caja' });
-        partes.push(`factura ${folio} enviada por correo`);
-      }
       if (!impreso) partes.push('no se pudo imprimir el comprobante');
       // El cobro entra al turno y al historial de ventas
       this.caja.refrescar();
       this.historial.cargar();
       this.aviso.set(partes.join(' · '));
+      // La factura ampara la venta del cobro de la entrega (POST /invoices)
+      if (datos) {
+        const venta = 'venta' in r && r.venta ? [r.venta] : [];
+        const aviso = this.aviso();
+        this.facturacion.facturarVentas(venta, datos, { cliente: o.cliente.nombre, origen: `Orden ${o.folio}`, total: totalFactura }).subscribe((f) => {
+          this.aviso.set(f.ok ? `${aviso} · factura ${f.valor} enviada por correo` : `${aviso} · no se facturó: ${f.mensaje}`);
+        });
+      }
       this.busqueda.set('');
       this.folio.set(null);
       this.verificacion.set({});

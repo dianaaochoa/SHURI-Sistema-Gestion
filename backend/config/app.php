@@ -1,5 +1,9 @@
 <?php
 
+use App\Providers\AppServiceProvider;
+use App\Providers\AuthServiceProvider;
+use App\Providers\EventServiceProvider;
+use App\Providers\RouteServiceProvider;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\ServiceProvider;
 
@@ -59,6 +63,9 @@ return [
 
     // Portal del cliente (Angular): enlace en los correos al cliente
     'portal_url' => env('PORTAL_URL', 'http://localhost:4200/portal'),
+
+    // Proxies de confianza (`*` detrás del balanceador de Render); vacío en local
+    'trusted_proxies' => env('TRUSTED_PROXIES'),
 
     // Acceso del personal (Angular): enlace en el correo de alta de empleados (AD7)
     'staff_login_url' => env('STAFF_LOGIN_URL', 'http://localhost:4200/iniciar-sesion'),
@@ -172,11 +179,11 @@ return [
         /*
          * Application Service Providers...
          */
-        App\Providers\AppServiceProvider::class,
-        App\Providers\AuthServiceProvider::class,
+        AppServiceProvider::class,
+        AuthServiceProvider::class,
         // App\Providers\BroadcastServiceProvider::class,
-        App\Providers\EventServiceProvider::class,
-        App\Providers\RouteServiceProvider::class,
+        EventServiceProvider::class,
+        RouteServiceProvider::class,
     ])->toArray(),
 
     /*

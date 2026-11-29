@@ -1,7 +1,7 @@
-import { Component, HostListener, computed, inject, input, output } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { formatearDinero } from '../../../compartido/formato';
 import { EstadisticasService } from '../../../cajera/estadisticas/estadisticas.service';
-import { FacturacionService, RFC_PUBLICO, serieFolio } from '../../facturacion.service';
+import { FacturacionService, serieFolio } from '../../facturacion.service';
 import { Mes, dentro, exportarCsv } from '../../reportes';
 
 /** AD6.3 · Factura global del mes a Público en general con lo que nadie facturó. */
@@ -19,6 +19,8 @@ export class FacturaGlobalComponent {
   readonly mes = input.required<Mes>();
   readonly cerrar = output<void>();
   readonly timbrada = output<string>();
+  /** Error de la API al timbrar. */
+  protected readonly errorServidor = signal<string | null>(null);
 
   protected readonly calculo = computed(() => {
     const m = this.mes();
@@ -76,8 +78,16 @@ export class FacturaGlobalComponent {
   protected timbrar(): void {
     if (this.bloqueada()) return;
     const c = this.calculo();
-    const folio = this.servicio.timbrar({ cliente: 'Público en general', rfc: RFC_PUBLICO, origen: `Global ${c.corto}`, total: c.total, pidio: 'Admin', global: this.mes().id });
-    this.timbrada.emit(`Factura global de ${this.mes().texto.toLowerCase()} timbrada: ${folio} por ${formatearDinero(c.total)}.`);
+    this.errorServidor.set(null);
+    this.servicio.timbrarGlobal(this.mes().id, { origen: `Global ${c.corto}`, total: c.total }).subscribe((r) => {
+      if (!r.ok) {
+        this.errorServidor.set(`No se timbró: ${r.mensaje}`);
+        return;
+      }
+      // Con la API el total es el de las ventas sin facturar del periodo
+      const total = this.servicio.facturas().find((f) => serieFolio(f) === r.valor)?.total ?? c.total;
+      this.timbrada.emit(`Factura global de ${this.mes().texto.toLowerCase()} timbrada: ${r.valor} por ${formatearDinero(total)}.`);
+    });
   }
 
   @HostListener('document:keydown.escape')

@@ -57,6 +57,8 @@ export class NuevoPedidoComponent implements OnInit {
   protected readonly lineas = signal<Linea[]>([]);
 
   protected readonly busqueda = signal('');
+  /** Error de la API al registrar el pedido. */
+  protected readonly errorServidor = signal<string | null>(null);
   protected readonly resultados = computed(() => {
     const t = this.busqueda().trim().toLowerCase();
     if (!t) return [];
@@ -98,15 +100,24 @@ export class NuevoPedidoComponent implements OnInit {
   protected registrar(): void {
     if (!this.lineas().length) return;
     const llega = desdeInput(this.llega());
-    const pedido = this.inventario.registrarPedido({
-      proveedor: this.proveedor(),
-      lineas: this.lineas().map((l) => ({ sku: l.sku, cantidad: l.cantidad, costo: l.costo, orden: l.orden || undefined })),
-      pago: this.pago(),
-      llega,
-      jefe: this.jefe,
-      recibe: this.recibe(),
-    });
-    this.refacciones.registrarPedido(pedido.folio, `${this.lineas().length} ${this.lineas().length === 1 ? 'pieza' : 'piezas'} a ${this.proveedor()} por ${formatearDinero(this.total())}`, this.jefe);
-    this.registrado.emit(`${pedido.folio} registrado con ${this.proveedor()} por ${formatearDinero(this.total())} · llega ${diaMes(llega)} · caja lo verá en “Pedidos por recibir”`);
+    this.errorServidor.set(null);
+    this.inventario
+      .registrarPedido({
+        proveedor: this.proveedor(),
+        lineas: this.lineas().map((l) => ({ sku: l.sku, cantidad: l.cantidad, costo: l.costo, orden: l.orden || undefined })),
+        pago: this.pago(),
+        llega,
+        jefe: this.jefe,
+        recibe: this.recibe(),
+      })
+      .subscribe((r) => {
+        if (!r.ok) {
+          this.errorServidor.set(r.mensaje);
+          return;
+        }
+        const pedido = r.valor;
+        this.refacciones.registrarPedido(pedido.folio, `${this.lineas().length} ${this.lineas().length === 1 ? 'pieza' : 'piezas'} a ${this.proveedor()} por ${formatearDinero(this.total())}`, this.jefe);
+        this.registrado.emit(`${pedido.folio} registrado con ${this.proveedor()} por ${formatearDinero(this.total())} · llega ${diaMes(llega)} · caja lo verá en “Pedidos por recibir”`);
+      });
   }
 }

@@ -116,7 +116,7 @@
         <p class="campo__error">{{ e }}</p>
       } @else if (pago() === 'credito') {
         @if (credito(); as c) {
-          @if (!c.contado) { <p class="credito">Crédito disponible: {{ dinero(c.disponible) }} de {{ dinero(c.limite) }}</p> }
+          @if (!c.contado && !c.sinLimite) { <p class="credito">Crédito disponible: {{ dinero(c.disponible) }} de {{ dinero(c.limite) }}</p> }
         }
       }
     </div>

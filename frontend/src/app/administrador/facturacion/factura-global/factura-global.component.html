@@ -15,6 +15,9 @@
     </div>
 
     <p class="aviso aviso--{{ aviso().tono }}"><span class="icono" style="--icono: url(assets/inventario/calendar.svg)"></span>{{ aviso().texto }}</p>
+    @if (errorServidor(); as mensaje) {
+      <p class="aviso aviso--error" role="alert">{{ mensaje }}</p>
+    }
     <div class="modal__acciones">
       <button type="button" class="boton boton--contorno boton--44" (click)="verTickets()"><span class="icono" style="--icono: url(assets/inventario/list-primario.svg)"></span>Ver tickets incluidos</button>
       <button type="button" class="boton boton--primario boton--44" [disabled]="bloqueada()" (click)="timbrar()"><span class="icono" style="--icono: url(assets/menu/receipt.svg)"></span>Timbrar factura global</button>
