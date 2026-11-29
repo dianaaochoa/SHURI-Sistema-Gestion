@@ -46,6 +46,12 @@
 16. [Instalación y ejecución local](#-16-instalación-y-ejecución-local)
 17. [Estructura del repositorio](#-17-estructura-del-repositorio)
 
+**Unidades 3 y 4 — Implementación, pruebas y liberación**
+
+18. [Pruebas y calidad](#-18-pruebas-y-calidad)
+19. [Liberación, despliegue y versiones](#-19-liberación-despliegue-y-versiones)
+20. [Seguimiento del proyecto](#-20-seguimiento-del-proyecto)
+
 ---
 
 # 📘 UNIDAD 1 — Análisis y Planeación
@@ -943,6 +949,77 @@ SHURI-Sistema-Gestion/
 ├── .gitignore
 └── README.md
 ```
+
+---
+
+# 📙 UNIDADES 3 y 4 — Implementación, Pruebas y Liberación
+
+## 🧪 18. Pruebas y calidad
+
+| Documento | Contenido |
+|---|---|
+| [Plan de pruebas](docs/pruebas/plan-de-pruebas.md) | Objetivos, alcance, tipos de prueba, ambientes, criterios de entrada, salida y aceptación, herramientas, responsables y calendario |
+| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 68 casos con ID, descripción, precondiciones, pasos, resultado esperado y obtenido, estado y evidencia |
+| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | Cada error encontrado con su severidad, pasos para reproducirlo, resolución y commit de corrección |
+
+### 18.1 Tipos de prueba y estado
+
+| Tipo | Herramienta | Estado |
+|---|---|---|
+| Unitarias e integración del backend (API + MySQL) | PHPUnit | ✅ **299 pruebas aprobadas, 1,653 verificaciones** |
+| Seguridad (autenticación, autorización, sesiones, recuperación, encabezados OWASP) | PHPUnit | ✅ Incluidas en las 299 · ⏳ faltan SQLi, XSS, CSRF e IDOR explícitas |
+| Unitarias del frontend | Jasmine + Karma | ⏳ Pendiente (Félix) |
+| Funcionales / E2E | Playwright | ⏳ Pendiente (Félix) |
+| Integración continua | GitHub Actions | ⏳ Pendiente (Brisa) |
+
+### 18.2 Cómo ejecutar las pruebas
+
+```bash
+# Backend (requiere la base shuri_test en MySQL)
+cd backend
+php artisan test                     # toda la suite
+php artisan test --filter=PosTest    # un solo archivo
+php artisan test --coverage          # con reporte de cobertura (requiere PCOV o Xdebug)
+
+# Frontend
+cd frontend
+ng build                             # compilación de producción
+ng test --watch=false --code-coverage
+```
+
+### 18.3 Reportar un error
+
+**Issues → New issue → 🐞 Bug**. La plantilla pide la severidad, los pasos para reproducirlo, el resultado esperado y el obtenido. El PR que lo corrige debe incluir `Closes #número`.
+
+---
+
+## 🚀 19. Liberación, despliegue y versiones
+
+El proceso completo está en [`docs/release/proceso-de-release.md`](docs/release/proceso-de-release.md):
+
+| Tema | Resumen |
+|---|---|
+| **Versionado** | SemVer `MAYOR.MENOR.PARCHE` con etiquetas de Git (`v0.2.0`, `v0.3.0`… y `v1.0.0` en la entrega final) |
+| **Changelog** | [`CHANGELOG.md`](CHANGELOG.md), en formato *Keep a Changelog* |
+| **Checklist de liberación** | Pruebas al 100 %, compilación sin errores, migraciones desde cero, sin defectos críticos, respaldo de la BD |
+| **Ambientes** | `develop` = staging · `main` = producción |
+| **Despliegue** | Frontend en Vercel o Netlify y backend + MySQL en Railway o Render, con HTTPS |
+| **Rollback** | Volver al despliegue anterior, `migrate:rollback` (las 64 migraciones tienen `down()`) y restaurar el respaldo |
+
+| Versión | Fecha | Contenido |
+|---|---|---|
+| `v0.1.0-sprint2` | 20 oct 2026 | Documentación de las Unidades 1 y 2, prototipo y modelo de datos |
+| `v0.2.0` | 9 nov 2026 | Maquetado de Cajera y Jefe de técnicos |
+| `v0.3.0` | 29 nov 2026 | Backend completo, módulos de Técnico, Administrador y Portal, e integración frontend-backend |
+
+---
+
+## 📊 20. Seguimiento del proyecto
+
+- **Tareas:** cada tarea es una [Issue](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/issues) asignada por la líder, con su criterio de terminado y el criterio de la rúbrica que cubre.
+- **Sprints:** cada sprint es un [Milestone](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/milestones) con fecha de cierre y porcentaje de avance.
+- **Cierre de tareas:** el PR que resuelve una tarea incluye `Closes #número`; la líder lo aprueba y cierra la tarea como completada.
+- **Registro por sprint:** [`docs/sprints/`](docs/sprints/README.md), con planeado contra entregado y riesgos actualizados.
 
 ---
 
