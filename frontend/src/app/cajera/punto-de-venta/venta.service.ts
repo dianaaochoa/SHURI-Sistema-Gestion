@@ -1,9 +1,16 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, catchError, map, of } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../../acceso/auth.service';
+import { PermisosService } from '../../administrador/permisos.service';
+import { erroresDeCampos, mensajeDeError } from '../../api/errores-api';
+import { InventarioService } from '../inventario/inventario.service';
 import { CATALOGO, Producto } from './catalogo.datos';
 import { CLIENTES, Cliente, DatosFiscales, PUBLICO_GENERAL } from './clientes.datos';
 
 export const IVA = 0.16;
-/** Descuento máximo para la cajera (Figma C2.6: "lo define el administrador"). Vendrá de la configuración (AD9). */
+/** Descuento máximo por omisión; el de cada cajera lo define el administrador en AD7 (Figma C2.6). */
 export const DESCUENTO_MAXIMO = 10;
 
 export interface Linea {
@@ -68,6 +75,16 @@ export interface Pago {
   enviarCorreo: boolean;
   /** C2.18: datos para timbrar; null si no pidió factura. */
   factura: DatosFiscales | null;
+  /** Nota de crédito (o saldo de un cambio) que paga parte o todo el total. */
+  nota?: NotaAplicada;
+  /** Comisión de la terminal que se suma a lo pagado con tarjeta (AD9.2). */
+  comision?: number;
+}
+
+/** Saldo de una nota de crédito usado en una venta. */
+export interface NotaAplicada {
+  folio: string;
+  monto: number;
 }
 
 export interface VentaCobrada {
@@ -87,6 +104,8 @@ export interface VentaCobrada {
   iva: number;
   recibido: number;
   referencia?: string;
+  nota?: NotaAplicada;
+  comision?: number;
 }
 
 export const redondear = (valor: number) => Math.round(valor * 100) / 100;
@@ -97,16 +116,20 @@ export function totalLinea(linea: Linea): number {
 
 /** Totales de un conjunto de líneas con un descuento a toda la venta. Precios antes de IVA. */
 export function calcularTotales(lineas: Linea[], descuento: DescuentoVenta | null) {
-  const subtotalLineas = redondear(lineas.reduce((suma, l) => suma + totalLinea(l), 0));
-  const descuentoLineas = redondear(lineas.reduce((suma, l) => suma + l.precio * l.cantidad, 0) - subtotalLineas);
-  const descuentoVenta = !descuento
+  // Se suma sin redondear y se redondea al final: los precios de Inventario traen IVA incluido
+  // (p. ej. $128.45 ÷ 1.16) y redondear a medio camino haría que el total no diera lo de la etiqueta.
+  const bruto = lineas.reduce((suma, l) => suma + l.precio * l.cantidad, 0);
+  const exactoLineas = lineas.reduce((suma, l) => suma + l.precio * l.cantidad * (1 - l.descuento / 100), 0);
+  const exactoDescuentoVenta = !descuento
     ? 0
     : descuento.modo === '%'
-      ? redondear((subtotalLineas * descuento.valor) / 100)
-      : redondear(descuento.valor / (1 + IVA));
-  const subtotal = redondear(subtotalLineas - descuentoVenta);
-  const iva = redondear(subtotal * IVA);
-  return { subtotalLineas, subtotal, iva, total: redondear(subtotal + iva), descuento: redondear(descuentoLineas + descuentoVenta) };
+      ? (exactoLineas * descuento.valor) / 100
+      : descuento.valor / (1 + IVA);
+  const exacto = exactoLineas - exactoDescuentoVenta;
+  const subtotalLineas = redondear(exactoLineas);
+  const subtotal = redondear(exacto);
+  const total = redondear(exacto * (1 + IVA));
+  return { subtotalLineas, subtotal, iva: redondear(total - subtotal), total, descuento: redondear(bruto - exacto) };
 }
 
 const folio = (numero: number) => `V-${String(numero).padStart(5, '0')}`;
@@ -146,6 +169,15 @@ function pausadasDemo(): VentaPausada[] {
  */
 @Injectable({ providedIn: 'root' })
 export class VentaService {
+  private readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly inventario = inject(InventarioService);
+  /** Lo que la cajera con sesión puede descontar (AD7); el administrador no tiene límite. */
+  private readonly permisos = inject(PermisosService);
+  /** Sin el permiso “Aplicar descuentos” (AD7.3) el máximo es 0. */
+  readonly descuentoMaximo = computed(() =>
+    !this.permisos.puede('descuentos') ? 0 : (this.auth.perfil()?.descuentoMaximo ?? (this.auth.sesion()?.rol === 'administrador' ? 100 : DESCUENTO_MAXIMO)),
+  );
   private readonly lineasActuales = signal<Linea[]>([]);
   private readonly numeroFolio = signal(865);
   private siguienteFolio = 866;
@@ -174,7 +206,8 @@ export class VentaService {
     const existente = this.lineasActuales().find((l) => l.sku === producto.sku);
     if (existente) return this.cambiarCantidad(producto.sku, 1);
     if (producto.disponibles < 1) return false;
-    this.lineasActuales.update((lineas) => [...lineas, lineaDe(producto.sku)]);
+    const { sku, nombre, precio, disponibles } = producto;
+    this.lineasActuales.update((lineas) => [...lineas, { sku, nombre, precio, cantidad: 1, descuento: 0, disponibles }]);
     return true;
   }
 
@@ -215,7 +248,7 @@ export class VentaService {
 
   /** Descuento de una línea en %, de 0 al máximo permitido. */
   fijarDescuento(sku: string, porcentaje: number): void {
-    const descuento = Math.min(DESCUENTO_MAXIMO, Math.max(0, Math.round(porcentaje * 100) / 100 || 0));
+    const descuento = Math.min(this.descuentoMaximo(), Math.max(0, Math.round(porcentaje * 100) / 100 || 0));
     this.lineasActuales.update((lineas) => lineas.map((l) => (l.sku === sku ? { ...l, descuento } : l)));
   }
 
@@ -227,6 +260,15 @@ export class VentaService {
     this.lineasActuales.set([]);
     this.cliente.set(PUBLICO_GENERAL);
     this.descuentoVenta.set(null);
+  }
+
+  /** Lo que se pierde al hacer el corte: las ventas en espera (aviso de C2.9) y la venta sin cobrar. */
+  readonly pendientesDelTurno = computed(() => ({ enEspera: this.pausadas().length, enCurso: !this.vacia() }));
+
+  /** Corte de caja (C10.4): las ventas en espera y la venta sin cobrar no pasan al siguiente turno. */
+  descartarAlCerrarTurno(): void {
+    this.pausadas.set([]);
+    this.cancelar();
   }
 
   /** C2.8: guarda la venta en "En espera" y deja la caja lista para otro cliente con un folio nuevo. */
@@ -263,6 +305,71 @@ export class VentaService {
     this.pausadas.update((lista) => lista.filter((p) => p.folio !== folioPausada));
   }
 
+  /**
+   * C2 · Cobra la venta en la API (POST /sales). El servidor pone los precios del catálogo, descuenta
+   * el inventario y la registra en el turno de caja; el folio, el total y el cambio son los suyos.
+   * - El descuento a toda la venta se reparte como % en cada renglón (la API descuenta por renglón).
+   * - Los productos temporales (TMP-…) van como renglón libre con su precio con IVA.
+   * - Con una sola forma de pago no se manda el monto: se cobra exactamente el total del servidor.
+   */
+  cobrarEnApi(pago: Pago, autorizacion?: { usuario: string; clave: string }): Observable<{ ok: true; cobrada: VentaCobrada } | { ok: false; mensaje: string; requiereAutorizacion?: boolean }> {
+    const lineas = this.lineas();
+    const d = this.descuentoVenta();
+    // % extra de toda la venta: en $ se calcula sobre el total con IVA ya con los descuentos por renglón
+    const extra = !d ? 0 : d.modo === '%' ? d.valor : Math.min(100, (d.valor / Math.max(0.01, this.totalSinDescuentoVenta())) * 100);
+    const pct = (linea: number) => redondear(100 - (100 - linea) * (1 - extra / 100));
+
+    const items = lineas.map((l) => {
+      const producto = this.inventario.buscar(l.sku);
+      if (l.disponibles === null || !producto?.id) {
+        return { type: 'custom', description: `${l.nombre}${l.nota ? ` · ${l.nota}` : ''}`.slice(0, 150), unit_price: redondear(l.precio * (1 + IVA)), quantity: l.cantidad, discount_pct: pct(l.descuento) };
+      }
+      return { type: 'product', product_id: producto.id, quantity: l.cantidad, discount_pct: pct(l.descuento) };
+    });
+    const metodoApi = { efectivo: 'cash', tarjeta: 'card', transferencia: 'transfer' } as const;
+    const payments =
+      pago.metodo === 'mixto'
+        ? (pago.partes ?? []).filter((p) => (p.monto ?? 0) > 0).map((p) => ({ method: metodoApi[p.metodo], amount: p.monto, reference: p.referencia || null }))
+        : [{ method: metodoApi[pago.metodo], amount_received: pago.metodo === 'efectivo' ? pago.recibido : null, reference: pago.referencia || null }];
+    const cliente = this.cliente();
+
+    type Respuesta = { data: { folio: string; total: number; subtotal: number; tax: number; change: number } };
+    return this.http
+      .post<Respuesta>(`${environment.apiUrl}/sales`, {
+        customer_id: /^\d+$/.test(cliente.id) ? Number(cliente.id) : null,
+        items,
+        payments,
+        authorization: autorizacion ? { username: autorizacion.usuario, code: autorizacion.clave } : null,
+      })
+      .pipe(
+        map((r) => {
+          const cobrada: VentaCobrada = {
+            folio: r.data.folio,
+            total: r.data.total,
+            metodo: pago.metodo,
+            partes: pago.partes,
+            cambio: r.data.change,
+            cliente,
+            imprimir: pago.imprimir,
+            enviarCorreo: pago.enviarCorreo,
+            facturada: pago.factura !== null,
+            lineas,
+            descuento: d,
+            subtotal: r.data.subtotal,
+            iva: r.data.tax,
+            recibido: pago.recibido,
+            referencia: pago.referencia,
+          };
+          this.cancelar();
+          this.numeroFolio.set(this.siguienteFolio++);
+          // El inventario y el turno cambiaron en el servidor
+          this.inventario.cargar();
+          return { ok: true as const, cobrada };
+        }),
+        catchError((e) => of({ ok: false as const, mensaje: mensajeDeError(e), requiereAutorizacion: !!erroresDeCampos(e)['authorization'] })),
+      );
+  }
+
   cobrar(pago: Pago): VentaCobrada {
     // Los datos fiscales capturados se quedan en el cliente para la próxima factura (simulado: en la lista de prueba).
     const guardado = CLIENTES.find((c) => c.id === this.cliente().id);
@@ -272,7 +379,7 @@ export class VentaService {
       total: this.total(),
       metodo: pago.metodo,
       partes: pago.partes,
-      cambio: pago.metodo === 'efectivo' || pago.metodo === 'mixto' ? Math.max(0, redondear(pago.recibido - this.total())) : 0,
+      cambio: pago.metodo === 'efectivo' || pago.metodo === 'mixto' ? Math.max(0, redondear(pago.recibido - (this.total() - (pago.nota?.monto ?? 0)))) : 0,
       cliente: this.cliente(),
       imprimir: pago.imprimir,
       enviarCorreo: pago.enviarCorreo,
@@ -283,6 +390,8 @@ export class VentaService {
       iva: this.iva(),
       recibido: pago.recibido,
       referencia: pago.referencia,
+      nota: pago.nota,
+      comision: pago.comision || undefined,
     };
     this.cancelar();
     this.numeroFolio.set(this.siguienteFolio++);

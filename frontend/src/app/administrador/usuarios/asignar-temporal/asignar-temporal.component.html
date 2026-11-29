@@ -1,0 +1,46 @@
+<div class="modal-fondo" (click)="clave() ? listo() : cerrar.emit()">
+  <form class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-temporal" (click)="$event.stopPropagation()" (submit)="$event.preventDefault(); clave() ? listo() : asignar()">
+    <div class="modal__encabezado">
+      <div>
+        <h2 class="modal__titulo" id="titulo-temporal">Asignar contraseña temporal</h2>
+        <p class="modal__subtitulo">{{ cuenta().nombre }} · {{ cuenta().usuario }} · {{ cuenta().puesto }}</p>
+      </div>
+      <button type="button" class="modal__cerrar" aria-label="Cerrar" (click)="clave() ? listo() : cerrar.emit()"><img src="assets/inventario/x.svg" width="20" height="20" alt="" /></button>
+    </div>
+
+    @if (error(); as e) {
+      <p class="aviso aviso--error" role="alert"><img src="assets/iconos/alert.svg" width="14" height="14" alt="" />{{ e }}</p>
+    }
+
+    @if (clave(); as c) {
+      <!-- Resultado: la contraseña que generó el servidor -->
+      <div class="campo">
+        <span class="campo__etiqueta" id="etiqueta-clave">Contraseña temporal de {{ primerNombre() }}</span>
+        <div class="clave">
+          <span class="campo__control campo__control--40">
+            <span class="icono" style="--icono: url(assets/menu/key.svg)"></span>
+            <input class="campo__input" readonly aria-labelledby="etiqueta-clave" [value]="c" />
+            <button type="button" class="copiar" [attr.aria-label]="copiado() ? 'Copiada' : 'Copiar contraseña'" [title]="copiado() ? 'Copiada' : 'Copiar'" (click)="copiar()">
+              <span class="icono" [style.--icono]="copiado() ? 'url(assets/iconos/check.svg)' : 'url(assets/pdv/copy.svg)'"></span>
+            </button>
+          </span>
+        </div>
+      </div>
+      @if (correoEnviado()) {
+        <p class="aviso aviso--exito" role="status"><img src="assets/iconos/circle-check-sm.svg" width="14" height="14" alt="" />Se la enviamos a {{ cuenta().correo }}. Solo la verás aquí esta vez.</p>
+      } @else {
+        <p class="aviso aviso--advertencia" role="status"><img src="assets/iconos/alert.svg" width="14" height="14" alt="" />No se pudo enviar el correo. Entrégasela en persona: solo la verás aquí esta vez.</p>
+      }
+      <div class="modal__acciones">
+        <button type="submit" class="boton boton--primario boton--44"><span class="icono" style="--icono: url(assets/iconos/check.svg)"></span>Listo</button>
+      </div>
+    } @else {
+      <!-- Confirmación -->
+      <p class="aviso aviso--info"><span class="icono" style="--icono: url(assets/pdv/info.svg)"></span>El sistema genera una contraseña nueva y se la envía a {{ cuenta().correo }}. Su contraseña anterior deja de funcionar, su cuenta se desbloquea y se cierran sus sesiones abiertas. Al entrar, creará la suya (A.5).</p>
+      <div class="modal__acciones">
+        <button type="button" class="boton boton--contorno boton--44" (click)="cerrar.emit()">Cancelar</button>
+        <button type="submit" class="boton boton--primario boton--44" [disabled]="enviando()"><span class="icono" style="--icono: url(assets/iconos/check.svg)"></span>{{ enviando() ? 'Asignando…' : 'Asignar contraseña' }}</button>
+      </div>
+    }
+  </form>
+</div>

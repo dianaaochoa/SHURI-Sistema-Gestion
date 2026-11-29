@@ -1,16 +1,17 @@
 import { Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../acceso/auth.service';
-import { ESTADOS_ORDEN, Orden, OrdenesService, PRIORIDADES, Prioridad } from '../../../cajera/ordenes/ordenes.service';
+import { ESTADOS_ORDEN, Orden, OrdenesService, PRIORIDADES, Prioridad, evidenciasDe } from '../../../cajera/ordenes/ordenes.service';
 import { SeguimientoOrdenComponent } from '../../../cajera/ordenes/seguimiento-orden/seguimiento-orden.component';
 import { formatearDinero, formatearHora } from '../../../compartido/formato';
 import { slaDiagnostico, atrasada, horasDesde, tiempoEn } from '../../etapas';
 
 /** J2.3 · Detalle de la orden para el jefe: seguimiento, pausa, resumen, fotos e historial con notas internas. */
+import { FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
 @Component({
   selector: 'app-orden-jefe',
   standalone: true,
-  imports: [RouterLink, SeguimientoOrdenComponent],
+  imports: [RouterLink, SeguimientoOrdenComponent, FotosOrdenComponent],
   templateUrl: './orden-jefe.component.html',
   styleUrl: './orden-jefe.component.css',
 })
@@ -77,7 +78,7 @@ export class OrdenJefeComponent {
       .map((e) => ({ ...e, cuando: cuando(e.fecha) }));
   });
 
-  protected readonly fotosTecnico = computed(() => (this.paso() > 2 || this.orden().diagnostico ? 2 : 0));
+  protected readonly fotosTecnico = computed(() => evidenciasDe(this.orden()));
 
   // ---------- Cambiar prioridad ----------
   protected readonly cambiandoPrioridad = signal(false);
@@ -88,9 +89,16 @@ export class OrdenJefeComponent {
     this.cambiandoPrioridad.set(true);
   }
 
+  /** Error de la API al cambiar la prioridad o guardar una nota. */
+  protected readonly errorAccion = signal<string | null>(null);
+
   protected guardarPrioridad(): void {
-    if (this.prioridadNueva() !== (this.orden().prioridad ?? 'normal')) this.servicio.cambiarPrioridad(this.orden().folio, this.prioridadNueva(), this.jefe);
     this.cambiandoPrioridad.set(false);
+    if (this.prioridadNueva() === (this.orden().prioridad ?? 'normal')) return;
+    this.errorAccion.set(null);
+    this.servicio.cambiarPrioridad(this.orden().folio, this.prioridadNueva(), this.jefe).subscribe((r) => {
+      if (!r.ok) this.errorAccion.set(`No se cambió la prioridad: ${r.mensaje}`);
+    });
   }
 
   // ---------- Nota interna ----------
@@ -104,9 +112,16 @@ export class OrdenJefeComponent {
 
   protected guardarNota(): void {
     if (!this.nota().trim()) return;
-    this.servicio.agregarNota(this.orden().folio, this.nota(), this.jefe);
-    this.nota.set('');
-    this.escribiendo.set(false);
+    this.errorAccion.set(null);
+    this.servicio.agregarNota(this.orden().folio, this.nota(), this.jefe).subscribe((r) => {
+      if (!r.ok) {
+        // La nota se queda escrita para reintentar
+        this.errorAccion.set(`No se guardó la nota: ${r.mensaje}`);
+        return;
+      }
+      this.nota.set('');
+      this.escribiendo.set(false);
+    });
   }
 }
 

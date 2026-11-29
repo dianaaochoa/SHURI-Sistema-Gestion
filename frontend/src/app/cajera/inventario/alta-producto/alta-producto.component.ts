@@ -2,6 +2,7 @@ import { Component, ElementRef, HostListener, OnInit, computed, inject, input, o
 import { FormsModule } from '@angular/forms';
 import { formatearDinero } from '../../../compartido/formato';
 import { CATEGORIAS_INVENTARIO, PROVEEDORES, ProductoInventario, UNIDADES, redondear } from '../inventario.datos';
+import { PermisosService } from '../../../administrador/permisos.service';
 import { InventarioService, margen } from '../inventario.service';
 
 const PREFIJOS: Record<string, string> = { Accesorios: 'ACC', Refacciones: 'REF', Consumibles: 'CON' };
@@ -16,6 +17,11 @@ const PREFIJOS: Record<string, string> = { Accesorios: 'ACC', Refacciones: 'REF'
 })
 export class AltaProductoComponent implements OnInit {
   private readonly inventario = inject(InventarioService);
+  private readonly permisos = inject(PermisosService);
+  /** AD7.3 “Ver costos y utilidad”: sin él no ve el margen ni el costo de un producto ya dado de alta. */
+  protected readonly verCostos = computed(() => this.permisos.puede('costos'));
+  /** AD7.3 “Editar precios del catálogo”: sin él, el precio de un producto existente queda fijo (al dar de alta sí lo escribe). */
+  protected readonly editarPrecios = computed(() => this.permisos.puede('precios'));
   private readonly campoSku = viewChild<ElementRef<HTMLInputElement>>('campoSku');
 
   /** null = alta; con producto = edición. */
@@ -125,13 +131,22 @@ export class AltaProductoComponent implements OnInit {
       foto: this.foto,
       usoInterno: original?.usoInterno,
     };
-    this.inventario.guardar(producto, original?.sku ?? null);
-    const texto = original
-      ? `Se guardaron los cambios de ${producto.sku} · ${producto.nombre}`
-      : `${producto.sku} · ${producto.nombre} dado de alta con ${producto.stock} ${producto.stock === 1 ? 'pieza' : 'piezas'}`;
-    this.guardado.emit({ texto, cerrar: !otro });
-    if (otro) this.limpiar(texto);
+    this.errorServidor.set(null);
+    this.inventario.guardar(producto, original?.sku ?? null).subscribe((r) => {
+      if (!r.ok) {
+        this.errorServidor.set(r.mensaje);
+        return;
+      }
+      const texto = original
+        ? `Se guardaron los cambios de ${producto.sku} · ${producto.nombre}`
+        : `${producto.sku} · ${producto.nombre} dado de alta con ${producto.stock} ${producto.stock === 1 ? 'pieza' : 'piezas'}`;
+      this.guardado.emit({ texto, cerrar: !otro });
+      if (otro) this.limpiar(texto);
+    });
   }
+
+  /** Error de la API al guardar (SKU repetido, sin permiso para cambiar precios…). */
+  protected readonly errorServidor = signal<string | null>(null);
 
   /** "Guardar y agregar otro": conserva categoría, proveedor y unidad. */
   private limpiar(texto: string): void {

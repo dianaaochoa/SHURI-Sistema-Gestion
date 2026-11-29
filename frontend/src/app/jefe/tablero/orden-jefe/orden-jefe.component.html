@@ -19,6 +19,9 @@
   @if (aviso(); as mensaje) {
     <p class="aviso aviso--exito" role="status"><img src="assets/iconos/circle-check-sm.svg" width="14" height="14" alt="" />{{ mensaje }}</p>
   }
+  @if (errorAccion(); as mensaje) {
+    <p class="aviso aviso--error" role="alert"><img src="assets/pdv/alert-peligro.svg" width="14" height="14" alt="" />{{ mensaje }}</p>
+  }
 
   <section class="panel seguimiento" aria-label="Seguimiento">
     <app-seguimiento-orden [paso]="paso()" />
@@ -53,21 +56,11 @@
         <div class="fotos__grupos">
           <div>
             <h3>Recepción</h3>
-            <div class="fotos__lista">
-              @for (n of [1, 2, 3]; track n) {
-                <span class="foto" role="img" [attr.aria-label]="'Foto de recepción ' + n"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
-              }
-            </div>
+            <app-fotos-orden [fotos]="orden().fotos ?? []" [tamano]="56" vacio="Caja no tomó fotos." />
           </div>
           <div>
             <h3>Del técnico</h3>
-            <div class="fotos__lista">
-              @for (n of [1, 2].slice(0, fotosTecnico()); track n) {
-                <span class="foto" role="img" [attr.aria-label]="'Foto del técnico ' + n"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
-              } @empty {
-                <p class="vacio">Aún no sube fotos</p>
-              }
-            </div>
+            <app-fotos-orden [fotos]="fotosTecnico()" [tamano]="56" vacio="Aún no sube fotos" />
           </div>
         </div>
       </section>

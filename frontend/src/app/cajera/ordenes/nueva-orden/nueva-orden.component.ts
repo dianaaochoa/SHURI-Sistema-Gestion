@@ -1,10 +1,12 @@
 import { AfterViewInit, Component, ElementRef, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { CampoDineroDirective } from '../../../compartido/campo-dinero.directive';
 import { formatearFechaCorta } from '../../../compartido/formato';
 import { Cliente, textoDireccion } from '../../punto-de-venta/clientes.datos';
 import { ClientesService } from '../../clientes/clientes.service';
 import { NuevoClienteComponent } from '../nuevo-cliente/nuevo-cliente.component';
 import { NuevaOrden } from '../ordenes.service';
+import { FotoOrden, FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
 
 const TIPOS = ['Teléfono celular', 'Tablet', 'Laptop', 'Smartwatch', 'Consola', 'Audífonos'];
 const MARCAS = ['Samsung', 'Apple', 'Motorola', 'Xiaomi', 'Huawei', 'Oppo', 'Honor', 'Realme', 'Lenovo', 'HP', 'Nintendo', 'Sony'];
@@ -42,7 +44,7 @@ export interface OrdenCapturada {
 @Component({
   selector: 'app-nueva-orden',
   standalone: true,
-  imports: [FormsModule, NuevoClienteComponent],
+  imports: [FormsModule, CampoDineroDirective, NuevoClienteComponent, FotosOrdenComponent],
   templateUrl: './nueva-orden.component.html',
   styleUrl: './nueva-orden.component.css',
 })
@@ -52,8 +54,13 @@ export class NuevaOrdenComponent implements AfterViewInit {
   /** C8 "Nueva orden para este cliente": teléfono del cliente para buscarlo de una vez. */
   readonly clienteInicial = input('');
   private readonly clientes = inject(ClientesService);
+  /** Error de la API al registrar la orden (lo pasa C4). */
+  readonly errorRegistro = input<string | null>(null);
+  /** Mientras la API registra la orden, el botón queda deshabilitado. */
+  readonly enviando = input(false);
   readonly cerrar = output<void>();
   readonly registrar = output<OrdenCapturada>();
+  protected readonly errorCliente = signal<string | null>(null);
 
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly tipos = TIPOS;
@@ -80,6 +87,9 @@ export class NuevaOrdenComponent implements AfterViewInit {
   protected accesorios = '';
   protected falla = '';
   protected condicion = '';
+  /** Fotos del equipo al recibirlo (ya reducidas). */
+  protected readonly fotos = signal<{ url: string; nombre: string }[]>([]);
+  protected readonly fotosVista = computed<FotoOrden[]>(() => this.fotos().map((f, i) => ({ ...f, id: String(i), fecha: new Date().toISOString(), por: 'Recepción' })));
   protected modelosDe(marca: string): string[] {
     return MODELOS[marca] ?? [];
   }
@@ -135,10 +145,16 @@ export class NuevaOrdenComponent implements AfterViewInit {
   }
 
   protected clienteGuardado(cliente: Cliente): void {
-    // Queda en el registro de Clientes (C8) y en la lista que usan Punto de venta y esta búsqueda.
-    this.clientes.guardar(cliente);
-    this.modalCliente.set(null);
-    this.elegirCliente(cliente);
+    // Se guarda en la API (C8) y se elige ya con su id real, para registrar la orden a su nombre.
+    this.errorCliente.set(null);
+    this.clientes.guardar(cliente).subscribe((r) => {
+      if (!r.ok) {
+        this.errorCliente.set(r.mensaje);
+        return;
+      }
+      this.modalCliente.set(null);
+      this.elegirCliente(r.cliente);
+    });
   }
 
   private errores(): Record<Campo, boolean> {
@@ -157,9 +173,8 @@ export class NuevaOrdenComponent implements AfterViewInit {
     return this.intentado() && this.errores()[campo];
   }
 
-  protected leerNumero(texto: string): number | null {
-    const limpio = texto.replace(/[^0-9.]/g, '');
-    return limpio ? Number(limpio) : null;
+  protected quitarFoto(id: string): void {
+    this.fotos.update((l) => l.filter((_, i) => String(i) !== id));
   }
 
   protected guardar(): void {
@@ -174,6 +189,7 @@ export class NuevaOrdenComponent implements AfterViewInit {
       contrasena: this.contrasena(),
       datos: {
         cliente: { nombre: c.nombre, telefono: c.telefono ?? '', correo: c.correo },
+        clienteId: c.id,
         tipo: this.tipo.trim(),
         marca: this.marca.trim(),
         modelo: this.modelo.trim(),
@@ -184,6 +200,8 @@ export class NuevaOrdenComponent implements AfterViewInit {
         condicion: this.condicion.trim(),
         anticipo: this.anticipo ?? 0,
         metodoAnticipo: this.metodo,
+        pin: this.pin,
+        fotos: this.fotos(),
       },
     });
   }
@@ -192,6 +210,8 @@ export class NuevaOrdenComponent implements AfterViewInit {
   protected alPresionarTecla(evento: KeyboardEvent): void {
     // Con el modal de cliente encima, las teclas son suyas.
     if (this.modalCliente()) return;
+    // Con una foto abierta en grande, Escape solo cierra la foto.
+    if (document.querySelector('app-fotos-orden .visor')) return;
     if (evento.key === 'Escape') this.cerrar.emit();
   }
 }

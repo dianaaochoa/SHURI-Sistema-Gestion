@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, inject, input, output } from '@angular/core';
+import { Component, HostListener, OnInit, computed, inject, input, output } from '@angular/core';
 import { formatearDinero } from '../../../compartido/formato';
 import { cuando } from '../../ordenes/detalle-orden/detalle-orden.component';
 import { InventarioService, apartadas, disponible } from '../inventario.service';
@@ -47,7 +47,9 @@ import { InventarioService, apartadas, disponible } from '../inventario.service'
             <button type="button" class="boton boton--contorno boton--44" (click)="editar.emit()">
               <img src="assets/inventario/pencil.svg" width="16" height="16" alt="" />Editar producto
             </button>
-            <button type="button" class="boton boton--primario boton--44" (click)="ajustar.emit()">Ajustar stock</button>
+            @if (puedeAjustar()) {
+              <button type="button" class="boton boton--primario boton--44" (click)="ajustar.emit()">Ajustar stock</button>
+            }
           </div>
         </section>
       }
@@ -72,11 +74,13 @@ import { InventarioService, apartadas, disponible } from '../inventario.service'
     @media (max-width: 560px) { .cifras { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   `,
 })
-export class MovimientosComponent {
+export class MovimientosComponent implements OnInit {
   private readonly inventario = inject(InventarioService);
   readonly sku = input.required<string>();
   readonly cerrar = output<void>();
   readonly ajustar = output<void>();
+  /** AD7.3 · Sin “Recibir mercancía y ajustar inventario” no sale el botón. */
+  readonly puedeAjustar = input(true);
   readonly editar = output<void>();
 
   protected readonly dinero = formatearDinero;
@@ -86,6 +90,11 @@ export class MovimientosComponent {
   protected readonly producto = computed(() => this.inventario.buscar(this.sku()));
   protected readonly lista = computed(() => this.inventario.movimientos(this.sku()));
   protected readonly textoApartados = computed(() => (this.producto()?.apartados ?? []).map((a) => `${a.folio} (${a.cantidad})`).join(', '));
+
+  /** Con la API, el kardex del producto se pide al abrirlo (C7.6). */
+  ngOnInit(): void {
+    this.inventario.cargarKardex(this.sku());
+  }
 
   @HostListener('document:keydown.escape')
   protected alPresionarEsc(): void {

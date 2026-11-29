@@ -1,10 +1,13 @@
 import { Component, ElementRef, OnInit, computed, inject, output, signal, viewChild } from '@angular/core';
 import { AuthService } from '../../../acceso/auth.service';
+import { PermisosService } from '../../../administrador/permisos.service';
+import { ProveedoresService } from '../../../administrador/proveedores.service';
 import { formatearDinero } from '../../../compartido/formato';
 import { CajaService } from '../../caja.service';
 import { CorteService } from '../../corte/corte.service';
 import { OrdenesService } from '../../ordenes/ordenes.service';
 import { DispositivosService } from '../../punto-de-venta/dispositivos.service';
+import { DocumentosService } from '../../documentos/documentos.service';
 import { FORMAS_PAGO, FormaPago, IVA, LineaEntrada, PROVEEDORES, Pedido, redondear } from '../inventario.datos';
 import { InventarioService, NuevaEntrada } from '../inventario.service';
 import { PagoProveedorComponent } from '../pago-proveedor/pago-proveedor.component';
@@ -28,8 +31,11 @@ export class EntradaComponent implements OnInit {
   protected readonly inventario = inject(InventarioService);
   private readonly ordenes = inject(OrdenesService);
   private readonly caja = inject(CajaService);
+  private readonly directorio = inject(ProveedoresService);
+  private readonly permisos = inject(PermisosService);
   private readonly corte = inject(CorteService);
   private readonly dispositivos = inject(DispositivosService);
+  private readonly documentos = inject(DocumentosService);
   protected readonly cajera = inject(AuthService).sesion()?.nombre ?? '';
   private readonly buscador = viewChild<ElementRef<HTMLInputElement>>('buscador');
 
@@ -146,6 +152,20 @@ export class EntradaComponent implements OnInit {
   protected readonly iva = computed(() => redondear(this.subtotal() * IVA));
   protected readonly total = computed(() => redondear(this.subtotal() + this.iva()));
 
+  /** Crédito con el proveedor (AD5): de contado no se compra a crédito y no se pasa del límite. */
+  protected readonly credito = computed(() => {
+    const p = this.directorio.buscar(this.proveedor());
+    if (!p) return null;
+    const deuda = this.directorio.deudaDe(p.nombre);
+    return { contado: p.condicion === 'contado' || p.limite <= 0, limite: p.limite, deuda, disponible: redondear(Math.max(0, p.limite - deuda)) };
+  });
+
+  /** Al cambiar de proveedor: con uno de contado, la forma de pago deja de ser crédito. */
+  protected elegirProveedor(nombre: string): void {
+    this.proveedor.set(nombre);
+    if (this.pago() === 'credito' && this.credito()?.contado) this.pago.set('transferencia');
+  }
+
   /** Aviso del panel: a quién se avisa y cómo sale el pago (Figma C7.5). */
   protected readonly avisoPanel = computed(() => {
     const p = this.pedidoElegido();
@@ -171,8 +191,15 @@ export class EntradaComponent implements OnInit {
     if (!this.renglones().length) e['lineas'] = 'Agrega al menos un producto';
     else if (this.renglones().some((r) => !Number.isInteger(r.cantidad) || r.cantidad <= 0)) e['lineas'] = 'Cada cantidad debe ser de 1 pieza o más';
     else if (this.renglones().some((r) => !(r.costo > 0))) e['lineas'] = 'Falta el costo unitario de algún producto';
-    if (this.pago() === 'efectivo' && !this.caja.abierta()) e['pago'] = 'Abre el turno de caja para pagar en efectivo';
+    if (this.pago() === 'efectivo' && !this.permisos.puede('retiros')) e['pago'] = 'Tu rol no tiene permiso para pagar a proveedores desde caja';
+    else if (this.pago() === 'efectivo' && !this.caja.abierta()) e['pago'] = 'Abre el turno de caja para pagar en efectivo';
     else if (this.pago() === 'efectivo' && this.total() > this.corte.efectivoEnCaja()) e['pago'] = `En caja solo hay ${formatearDinero(this.corte.efectivoEnCaja())}`;
+    const c = this.credito();
+    if (this.pago() === 'credito' && c) {
+      if (c.contado) e['pago'] = `${this.proveedor()} vende de contado: paga en efectivo o por transferencia`;
+      else if (this.total() > c.disponible)
+        e['pago'] = `Rebasa el crédito: quedan ${formatearDinero(c.disponible)} de ${formatearDinero(c.limite)}. Paga en efectivo o por transferencia, o pide al administrador que suba el límite`;
+    }
     return e;
   });
 
@@ -205,19 +232,29 @@ export class EntradaComponent implements OnInit {
   /** Con pago en efectivo llega desde el modal C7.6 con lo entregado al repartidor. */
   protected confirmar(entregado: number | null): void {
     const datos = this.datos();
-    const entrada = this.inventario.registrarEntrada(datos);
-    for (const r of datos.lineas.filter((l) => l.orden)) this.ordenes.refaccionRecibida(r.orden!, r.nombre, entrada.folio);
-    const partes = [`${entrada.folio} registrada: ${this.piezas()} ${this.piezas() === 1 ? 'pieza' : 'piezas'} de ${entrada.proveedor} (${formatearDinero(entrada.total)})`];
-    if (entregado !== null) {
-      this.caja.pagarProveedor({ proveedor: entrada.proveedor, documento: entrada.documento, pedido: entrada.pedido, monto: entrada.total });
-      partes.push(`pago en efectivo, cambio ${formatearDinero(redondear(entregado - entrada.total))}`);
-      if (!this.dispositivos.imprimir(entrada.folio)) partes.push('no se pudo imprimir el comprobante');
-    }
-    const apartadas = datos.lineas.filter((l) => l.orden).map((l) => l.orden);
-    if (apartadas.length) partes.push(`apartado para ${apartadas.join(', ')}`);
-    this.pagoAbierto.set(false);
-    this.registrada.emit(partes.join(' · '));
+    this.errorServidor.set(null);
+    this.inventario.registrarEntrada(datos).subscribe((r) => {
+      this.pagoAbierto.set(false);
+      if (!r.ok) {
+        this.errorServidor.set(r.mensaje);
+        return;
+      }
+      const entrada = r.valor;
+      for (const l of datos.lineas.filter((x) => x.orden)) this.ordenes.refaccionRecibida(l.orden!, l.nombre, entrada.folio);
+      const partes = [`${entrada.folio} registrada: ${this.piezas()} ${this.piezas() === 1 ? 'pieza' : 'piezas'} de ${entrada.proveedor} (${formatearDinero(entrada.total)})`];
+      if (entregado !== null) {
+        this.caja.pagarProveedor({ proveedor: entrada.proveedor, documento: entrada.documento, pedido: entrada.pedido, monto: entrada.total });
+        partes.push(`pago en efectivo, cambio ${formatearDinero(redondear(entregado - entrada.total))}`);
+        if (!this.documentos.imprimir({ tipo: 'entrada', entrada })) partes.push('no se pudo imprimir el comprobante');
+      }
+      const apartadas = datos.lineas.filter((l) => l.orden).map((l) => l.orden);
+      if (apartadas.length) partes.push(`apartado para ${apartadas.join(', ')}`);
+      this.registrada.emit(partes.join(' · '));
+    });
   }
+
+  /** Error de la API al registrar la entrada. */
+  protected readonly errorServidor = signal<string | null>(null);
 
   protected guardarBorrador(): void {
     this.inventario.borrador.set(this.datos());
