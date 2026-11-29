@@ -966,8 +966,8 @@ SHURI-Sistema-Gestion/
 
 | Tipo | Herramienta | Estado |
 |---|---|---|
-| Unitarias e integración del backend (API + MySQL) | PHPUnit | ✅ **269 pruebas aprobadas, 1,449 verificaciones** (28 archivos) |
-| Seguridad (autenticación, autorización, sesiones, recuperación, encabezados OWASP) | PHPUnit | ✅ Incluidas en las 269 · ⏳ faltan SQLi, XSS, CSRF e IDOR explícitas |
+| Unitarias e integración del backend (API + MySQL) | PHPUnit | ✅ **299 pruebas aprobadas, 1,653 verificaciones** |
+| Seguridad (autenticación, autorización, sesiones, recuperación, encabezados OWASP) | PHPUnit | ✅ Incluidas en las 299 · ⏳ faltan SQLi, XSS, CSRF e IDOR explícitas |
 | Unitarias del frontend | Jasmine + Karma | ⏳ Pendiente (Félix) |
 | Funcionales / E2E | Playwright | ⏳ Pendiente (Félix) |
 | Integración continua | GitHub Actions | ⏳ Pendiente (Brisa) |
@@ -1010,7 +1010,7 @@ El proceso completo está en [`docs/release/proceso-de-release.md`](docs/release
 |---|---|---|
 | `v0.1.0-sprint2` | 20 oct 2026 | Documentación de las Unidades 1 y 2, prototipo y modelo de datos |
 | `v0.2.0` | 9 nov 2026 | Maquetado de Cajera y Jefe de técnicos |
-| `v0.3.0` | 26 nov 2026 | Backend completo, módulos de Técnico, Administrador y Portal, e integración del acceso |
+| `v0.3.0` | 29 nov 2026 | Backend completo, módulos de Técnico, Administrador y Portal, e integración frontend-backend |
 
 ---
 

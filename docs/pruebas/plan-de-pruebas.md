@@ -119,12 +119,12 @@
 | E2E | `cd frontend && npx playwright test` | Reporte HTML de Playwright |
 | Todo en cada PR | Automático | Pestaña **Checks** del Pull Request |
 
-## 10. Estado actual (24 nov 2026)
+## 10. Estado actual (29 nov 2026)
 
 | Tipo | Estado | Resultado |
 |---|---|---|
-| Backend: unitarias + integración (API + BD) | ✅ Implementadas | **269 pruebas aprobadas, 1,449 verificaciones**, en 28 archivos |
-| Seguridad (autenticación, autorización, sesiones, recuperación, encabezados) | ✅ Implementadas en parte | Incluidas en las 269. **Faltan**: inyección SQL, XSS, CSRF e IDOR explícitas |
+| Backend: unitarias + integración (API + BD) | ✅ Implementadas | **299 pruebas aprobadas, 1,653 verificaciones** (29 nov, rama `feature/integracion-completa`) |
+| Seguridad (autenticación, autorización, sesiones, recuperación, encabezados) | ✅ Implementadas en parte | Incluidas en las 299. **Faltan**: inyección SQL, XSS, CSRF e IDOR explícitas |
 | Frontend unitarias | ⏳ Pendiente | Solo existe la prueba por defecto de Angular |
 | E2E | ⏳ Pendiente | Herramienta definida: Playwright |
 | Integración continua | ⏳ Pendiente | GitHub Actions |

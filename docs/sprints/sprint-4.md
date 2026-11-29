@@ -15,7 +15,7 @@
 | Sprint Review | _Por completar_ | Revisión y combinación de los PR #9 y #10 (18 nov) y del PR #32 |
 | Retrospectiva | _Por completar_ | _Por completar_ |
 
-## Planeado contra entregado (corte: 26 nov)
+## Planeado contra entregado (corte: 29 nov)
 
 | Tarea | Responsable | Estado | Evidencia |
 |---|---|---|---|
@@ -27,18 +27,22 @@
 | Inventario, caja, POS, garantías, refacciones, compras, chat, abandono y facturación (API) | Brisa | ✅ | PR #10 |
 | Encabezados de seguridad OWASP y documentación de patrones, instalación y despliegue | Brisa | ✅ | PR #10 (`a47224c`, `540bffc`) |
 | Módulos Técnico (T1–T7), Administrador (AD1–AD9) y Portal del cliente (P1–P6) | Félix | ✅ | PR #9 |
-| Integración: cliente HTTP, interceptor del token y manejo de errores | Brisa | 🔄 En revisión | PR #32 (`5bb2578`) · Issue #31 |
-| Integración: login con MFA, redirección por rol y pregunta secreta | Brisa | 🔄 En revisión | PR #32 (`87e0bee`) · Issue #30 |
-| Rol de súper usuario | Brisa | 🔄 En revisión | PR #32 (`8873562`) |
-| Preguntas de seguridad, nota de crédito, Excel, impresos y QR; limpieza y rendimiento | Félix | 🔄 En revisión | PR #32 |
-| Resolución de conflictos entre las ramas de backend y frontend | Félix | 🔄 En revisión | PR #32 (`31ca27e`) · [BUG-07](../pruebas/registro-de-defectos.md#bug-07--conflictos-entre-las-ramas-de-backend-y-frontend-en-las-pantallas-de-acceso) |
-| Integración: garantías (revisión, dictamen y reparación) | Brisa | 🔄 En su rama | `5482471` (23 nov) |
-| Integración: Cajera, Jefe y Técnico, Administrador y Portal | Brisa | ⏳ | Issues #33, #34, #35 y #36 |
+| Integración: cliente HTTP, interceptor del token y manejo de errores | Brisa | ✅ | `5bb2578` · Issue #31 |
+| Integración: login con MFA, redirección por rol y pregunta secreta | Brisa | ✅ | `87e0bee` · Issue #30 |
+| Rol de súper usuario | Brisa | ✅ | `8873562` |
+| Integración: permisos de la API en el menú y "Mis sesiones" en el perfil | Brisa | ✅ | `405cee4` |
+| Integración: usuarios y permisos, con control de dispositivos | Brisa | ✅ | `99e0ac2` · Issue #35 |
+| Integración: caja, clientes, órdenes de servicio, punto de venta e inventario | Brisa | ✅ | `9e99bf6`, `b2b0280`, `ca1c14e`, `91f5255`, `72b80e4` · Issue #33 |
+| Integración: tablero del jefe, banco del técnico, cotización y garantías | Brisa | ✅ | `4e95877`, `fcc202c`, `4f759d4`, `5482471` · Issue #34 |
+| Integración: portal del cliente | Brisa | ✅ | `6e20328` · Issue #36 |
+| Preguntas de seguridad, nota de crédito, Excel, impresos y QR; limpieza y rendimiento | Félix | ✅ | `73bfff2`…`2fe5f86`, `b6d6d69` |
+| Resolución de conflictos entre las ramas de backend y frontend | Félix, Diana | ✅ | [BUG-07](../pruebas/registro-de-defectos.md#bug-07--conflictos-entre-las-ramas-de-backend-y-frontend-en-las-pantallas-de-acceso), [BUG-09](../pruebas/registro-de-defectos.md#bug-09--el-pr-32-de-félix-y-la-integración-de-brisa-chocan-en-5-archivos) |
+| Rama `feature/integracion-completa` verificada y lista para `develop` | Diana | ✅ | 299 pruebas aprobadas, `ng build` sin avisos (29 nov) |
 | Revisión y aprobación de PR, verificación de compilación y pruebas | Diana | ✅ | PR #9, #10; PR #32 verificado (269 pruebas, `ng build` sin avisos) |
 | Seguimiento con Issues y milestones en GitHub | Diana | ✅ | Milestones Sprint 2–4, Issues #8 y #11–#36 |
 | Plan de pruebas, casos de prueba, registro de defectos, proceso de liberación y CHANGELOG | Diana | ✅ | `docs/pruebas/`, `docs/release/`, `CHANGELOG.md` |
 
-**Pruebas automatizadas del backend:** 269 pruebas aprobadas (1,449 verificaciones) en `31ca27e`.
+**Pruebas automatizadas del backend:** 299 pruebas aprobadas (1,653 verificaciones) en `e68f69c` (29 nov).
 **Commits en el sprint (9–22 nov):** Félix 47, Brisa 22.
 
 **Rubros de la rúbrica cubiertos:** autenticación con usuario, contraseña, token y MFA; multisesiones; recuperación con 2 métodos (pregunta secreta y correo); rutas protegidas con middleware de autenticación, tipo de cuenta y permisos; patrones Repository, Observer y Singleton; encabezados OWASP.
@@ -48,9 +52,9 @@
 | ID | Riesgo | P | G | Nivel | Cambio | Mitigación |
 |---|---|:-:|:-:|:-:|:-:|---|
 | R6 | Retraso del backend | 2 | 4 | 🟡 8 | ↓ | **Se superó:** la API completa entró con el PR #10 (18 nov) con 257 pruebas. |
-| B1 | Frontend y backend sin integrarse | 3 | 4 | 🟠 12 | ↓ | El acceso ya está conectado (PR #32). Falta conectar los módulos: Brisa tiene asignadas las Issues #33–#36. |
+| B1 | Frontend y backend sin integrarse | 1 | 4 | 🟢 4 | ↓ | **Se superó:** Brisa conectó con la API el acceso y todos los módulos (Issues #30–#36). |
 | B3 | Ramas sin Pull Request hacia `develop` | 2 | 3 | 🟡 6 | ↓ | Brisa y Félix abrieron sus PR (#10, #32). Diana revisa cada uno con compilación y pruebas antes de aprobar. |
-| B5 | Conflictos al trabajar los mismos archivos en dos ramas | 3 | 4 | 🟠 12 | 🆕 | **Se materializó** en las pantallas de acceso y Félix lo resolvió ([BUG-07](../pruebas/registro-de-defectos.md#bug-07--conflictos-entre-las-ramas-de-backend-y-frontend-en-las-pantallas-de-acceso)). Desde ahora solo Brisa modifica las pantallas que está integrando. |
+| B5 | Conflictos al trabajar los mismos archivos en dos ramas | 3 | 4 | 🟠 12 | 🆕 | **Se materializó dos veces** ([BUG-07](../pruebas/registro-de-defectos.md#bug-07--conflictos-entre-las-ramas-de-backend-y-frontend-en-las-pantallas-de-acceso), [BUG-09](../pruebas/registro-de-defectos.md#bug-09--el-pr-32-de-félix-y-la-integración-de-brisa-chocan-en-5-archivos)) y se resolvió en ambos casos. Regla nueva: actualizar la rama con `develop` antes de abrir un PR y avisar qué archivos se modifican. |
 | B6 | `main` desactualizada respecto a `develop` | 4 | 3 | 🟠 12 | 🆕 | `main` no recibe cambios desde el 9 nov. Liberar `v0.3.0` (`develop` → `main`) al combinar el PR #32, con el checklist de [liberación](../release/proceso-de-release.md#3-checklist-de-liberación). |
 | B4 | Sin servidor de correo, falla el MFA y los avisos | 3 | 3 | 🟡 9 | = | `MAIL_MAILER=log` en local; cada envío queda en `sent_emails`. Configurar un correo real al desplegar. |
 | B7 | Sin pruebas del frontend, E2E ni integración continua | 4 | 3 | 🟠 12 | 🆕 | Plan de pruebas aprobado ([calendario](../pruebas/plan-de-pruebas.md#11-calendario)): GitHub Actions (Brisa), pruebas unitarias y E2E (Félix). |

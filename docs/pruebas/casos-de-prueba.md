@@ -2,7 +2,7 @@
 
 Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizado indica la prueba que lo ejecuta (`archivo › prueba`), dentro de `backend/tests/`.
 
-**Última ejecución:** 24 de noviembre de 2026, sobre el commit `31ca27e` · `php artisan test` → **269 pruebas aprobadas (1,449 verificaciones)**.
+**Última ejecución:** 29 de noviembre de 2026, sobre el commit `e68f69c` (rama `feature/integracion-completa`) · `php artisan test` → **299 pruebas aprobadas (1,653 verificaciones)** · `ng build` sin errores ni avisos.
 
 **Estados:** ✅ Aprobado · ❌ Fallido · ⏳ Pendiente (aún no ejecutado) · 🔁 Reprobado y corregido
 
@@ -121,7 +121,7 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-E2E-02 | Venta completa desde el POS | Turno abierto | 1. Buscar producto → agregar → cobrar | Ticket y stock actualizado en la BD | — | ⏳ | Playwright |
 | CP-E2E-03 | Orden de principio a fin | Usuarios de prueba | 1. Cajera recibe → jefe asigna → técnico diagnostica → cliente aprueba en el portal | El estado se ve igual en los cuatro roles | — | ⏳ | Playwright |
 | CP-UI-01 | Diseño adaptativo (RNF-03) | — | 1. Revisar cada módulo en 360, 768, 1366 y 1920 px | Sin desbordes; igual a Figma | — | ⏳ | Revisión manual (Félix) |
-| CP-UI-02 | Compilación del frontend | — | 1. `ng build` | Sin errores ni avisos | 0 errores, 0 avisos | ✅ | Ejecución del 24 nov sobre `31ca27e` |
+| CP-UI-02 | Compilación del frontend | — | 1. `ng build` | Sin errores ni avisos | 0 errores, 0 avisos | ✅ | Ejecución del 29 nov sobre `e68f69c` |
 
 ---
 

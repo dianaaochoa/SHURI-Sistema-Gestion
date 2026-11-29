@@ -19,9 +19,10 @@ Registro de los errores encontrados durante el desarrollo y las pruebas, con su 
 | BUG-05 | 5 tablas del código sin documentar en el diccionario de datos | Documentación | 🟡 Media | 17 nov | ✅ Resuelto | `540bffc` |
 | BUG-06 | No se muestra el saldo de los equipos en abandono al entregarlos | Taller | 🟠 Alta | 16 nov | ✅ Resuelto | `4e15c46` |
 | BUG-07 | Conflictos entre las ramas de backend y frontend en las pantallas de acceso | Integración | 🟠 Alta | 23 nov | ✅ Resuelto | `31ca27e` (PR #32) |
-| BUG-08 | 41 avisos de tamaño de estilos al compilar el frontend | Frontend | 🟢 Baja | 17 nov | ✅ Resuelto | `b6d6d69` (PR #32) |
+| BUG-08 | 41 avisos de tamaño de estilos al compilar el frontend | Frontend | 🟢 Baja | 17 nov | ✅ Resuelto | `b6d6d69` |
+| BUG-09 | El PR #32 de Félix y la integración de Brisa chocan en 5 archivos | Integración | 🟠 Alta | 29 nov | ✅ Resuelto | Rama `feature/integracion-completa` (`e68f69c`) |
 
-**Totales:** 8 defectos · 8 resueltos · 0 abiertos.
+**Totales:** 9 defectos · 9 resueltos · 0 abiertos.
 
 ---
 
@@ -121,7 +122,20 @@ Registro de los errores encontrados durante el desarrollo y las pruebas, con su 
 | **Resultado esperado** | Compilación sin avisos. |
 | **Resultado obtenido** | 41 avisos. |
 | **Resolución** | Limpieza y optimización del frontend; el paquete inicial bajó a 446 KB. |
-| **Estado** | ✅ Resuelto en `b6d6d69` (PR #32): `ng build` con 0 avisos |
+| **Estado** | ✅ Resuelto en `b6d6d69`: `ng build` con 0 avisos |
+
+### BUG-09 · El PR #32 de Félix y la integración de Brisa chocan en 5 archivos
+| | |
+|---|---|
+| **Severidad** | 🟠 Alta: impedía subir la integración completa a `main` |
+| **Detectado por / fecha** | Diana (revisión antes de liberar) · 29 nov 2026 |
+| **Descripción** | Brisa siguió integrando en `feature/backend` (27 commits del 20 al 23 nov) y fusionó el trabajo de Félix hasta `2fe5f86`. Mientras, Félix resolvió en el PR #32 (`31ca27e`) los conflictos con una versión **anterior** del backend. Las dos ramas reorganizaron de forma distinta las preguntas de seguridad y su pantalla. |
+| **Pasos para reproducir** | `git merge-tree origin/feature/backend origin/feature/frontend-ui` → conflicto en `auth.service.ts`, `app.routes.ts`, `portal.service.ts`, `elegir-pregunta.component.ts` y `perfil.component.ts` (7 bloques). |
+| **Resultado esperado** | Combinar todo el trabajo sin perder la conexión con la API ni la limpieza del frontend. |
+| **Resultado obtenido** | Conflicto de contenido; el segundo PR no podía combinarse. |
+| **Resolución** | Se analizó qué faltaba en cada rama: la rama de Brisa ya incluía todo el trabajo de Félix salvo dos commits. `31ca27e` resolvía conflictos contra un backend ya obsoleto, así que se descartó, y la limpieza de rendimiento `b6d6d69` se aplicó con *cherry-pick* sobre la rama de Brisa, **conservando a Félix como autor**. Se verificó: `ng build` sin errores ni avisos, **299 pruebas del backend aprobadas** y `migrate:fresh --seed` sin errores. El PR #32 se cerró como reemplazado. |
+| **Estado** | ✅ Resuelto en la rama `feature/integracion-completa` (`e68f69c`) |
+| **Prevención** | Antes de abrir un PR, actualizar la rama con `develop` y avisar al equipo qué archivos se están modificando. |
 
 ---
 

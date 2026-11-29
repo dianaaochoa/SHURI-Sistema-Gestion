@@ -7,20 +7,21 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Pendiente para la siguiente versión
-- Integración de los módulos de Cajera, Jefe, Técnico, Administrador y Portal con la API (Issues #33–#36).
 - Pruebas del frontend, E2E e integración continua.
+- Despliegue con HTTPS, monitoreo y manual de usuario.
 
-## [0.3.0] - 2026-11-26
+## [0.3.0] - 2026-11-29
 
-PR #9, #10 y #32 · Backend completo, módulos de Técnico, Administrador y Portal, integración del acceso y documentación de pruebas.
+PR #9, #10 y rama `feature/integracion-completa` · Backend completo, módulos de Técnico, Administrador y Portal, integración frontend-backend y documentación de pruebas.
 
 ### Agregado
 - **Backend completo** (PR #10, Brisa): API REST `/api/v1` en Laravel 10 con 56 tablas, autenticación con Sanctum, MFA por correo, multisesión con cierre remoto, recuperación de contraseña por correo y pregunta secreta, bloqueo tras 3 intentos, control de acceso por roles y permisos, rate limiting y encabezados de seguridad OWASP.
 - **Módulos de negocio del backend**: taller (recepción, asignación, banco de trabajo, cotización, garantías, refacciones, resguardo y abandono), inventario con kárdex, caja y punto de venta, compras a proveedores, chat del portal y facturación.
 - **Módulos del frontend** (PR #9, Félix): Técnico (T1–T7, con versión tablet), Administrador (AD1–AD9) y Portal del cliente (P1–P6).
-- **Integración del acceso con la API** (PR #32, Brisa y Félix): cliente HTTP con interceptor del token, login con MFA y redirección por rol, recuperación con pregunta secreta.
+- **Integración frontend-backend** (Brisa): cliente HTTP con interceptor del token; login con MFA y redirección por rol; recuperación con pregunta secreta; permisos de la API en el menú y "Mis sesiones" en el perfil; usuarios y permisos; caja; clientes; órdenes de servicio; punto de venta y entrega de equipos; inventario; tablero del jefe; banco del técnico; cotización; garantías y portal del cliente.
+- Fecha prometida, prioridad y notas internas al asignar; productos temporales en el cobro; calificación del servicio en el portal.
 - Rol de **súper usuario** protegido del administrador.
-- Preguntas de seguridad, nota de crédito, importación desde Excel, impresos y QR en el frontend (PR #32).
+- Preguntas de seguridad, nota de crédito, importación y exportación de Excel, impresos y QR en el frontend (Félix).
 - **Documentación de pruebas**: plan de pruebas, 68 casos de prueba y registro de defectos (`docs/pruebas/`).
 - **Proceso de liberación**: versionado, checklist, estrategia de despliegue y plan de reversión (`docs/release/`).
 - Plantillas de Issue para **bugs** y **tareas**.
@@ -35,7 +36,7 @@ PR #9, #10 y #32 · Backend completo, módulos de Técnico, Administrador y Port
 - No se podía cerrar el turno de caja si el conteo era menor al fondo (`d617c92`).
 - Título del login en blanco y estilos que se mezclaban entre pantallas (`4be629f`).
 - No se mostraba el saldo de los equipos en abandono al entregarlos (`4e15c46`).
-- Conflictos entre las ramas de backend y frontend en las pantallas de acceso (`31ca27e`).
+- Conflictos entre las ramas de backend y frontend en las pantallas de acceso (BUG-07 y BUG-09).
 
 ### Seguridad
 - Contraseñas, códigos MFA y tokens de recuperación guardados con hash; PIN del equipo cifrado.
