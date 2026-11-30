@@ -15,7 +15,7 @@
 
 @if (orden()) {
   @if (!disponible()) {
-    <p class="franja"><span class="icono" style="--icono: url(assets/menu/history.svg)"></span>{{ primerNombre }} no está disponible hoy. Tu mensaje queda guardado y te responderá mañana a partir de las 9:00. Si tu equipo está listo, puedes pasar por él con tu folio.</p>
+    <p class="franja"><span class="icono" style="--icono: url(assets/menu/history.svg)"></span>{{ chat.avisoAusencia() || primerNombre + ' no está disponible hoy. Tu mensaje queda guardado y te responderá mañana a partir de las 9:00.' }} Si tu equipo está listo, puedes pasar por él con tu folio.</p>
   } @else if (!horario.abierto) {
     <p class="franja"><span class="icono" style="--icono: url(assets/menu/history.svg)"></span>Estamos fuera de horario. {{ primerNombre }} te responderá {{ horario.cuando }}. Tu mensaje queda guardado.</p>
   }
@@ -55,13 +55,16 @@
     }
   </main>
 
+  @if (chat.error(); as mensaje) {
+    <p class="aviso aviso--error" role="alert">No se envió: {{ mensaje }}</p>
+  }
   <form class="escribir" (submit)="$event.preventDefault(); enviar()">
     <label class="camara" aria-label="Enviar una foto">
       <span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span>
       <input type="file" accept="image/*" class="oculto" (change)="foto($any($event.target))" />
     </label>
     <input class="escribir__texto" aria-label="Mensaje" placeholder="Escribe un mensaje..." maxlength="500" autocomplete="off" [value]="texto()" (input)="texto.set($any($event.target).value)" />
-    <button type="submit" class="enviar" [class.enviar--activo]="texto().trim()" [disabled]="!texto().trim()" aria-label="Enviar"><span class="icono" style="--icono: url(assets/iconos/send.svg)"></span></button>
+    <button type="submit" class="enviar" [class.enviar--activo]="texto().trim()" [disabled]="!texto().trim() || chat.enviando()" aria-label="Enviar"><span class="icono" style="--icono: url(assets/iconos/send.svg)"></span></button>
   </form>
 } @else {
   <main class="mensajes">

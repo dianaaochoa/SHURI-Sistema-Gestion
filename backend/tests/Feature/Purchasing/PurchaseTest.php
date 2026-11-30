@@ -146,7 +146,17 @@ class PurchaseTest extends TestCase
             ->assertJsonPath('data.total', 650)
             ->assertJsonPath('data.payment_status', 'pending')
             ->assertJsonPath('purchase_order.status', 'partially_received')
-            ->assertJsonPath('purchase_order.items.0.pending_quantity', 1);
+            ->assertJsonPath('purchase_order.items.0.pending_quantity', 1)
+            ->assertJsonPath('purchase_order.items.0.sku', $this->screen->sku)
+            ->assertJsonPath('purchase_order.items.0.part_request_folio', $requestFolio)
+            ->assertJsonPath('data.received_by', $this->cashier->name)
+            ->assertJsonPath('data.items.0.sku', $this->screen->sku);
+
+        // Caja y el admin ven la lista completa con sus renglones
+        $this->as($this->cashier, 'GET', '/api/v1/purchases?per_page=500')
+            ->assertJsonPath('meta.per_page', 500)
+            ->assertJsonPath('data.0.items.0.sku', $this->screen->sku);
+        $this->as($this->head, 'GET', '/api/v1/purchase-orders?per_page=500')->assertJsonPath('meta.per_page', 500);
 
         $this->assertSame(1, $this->screen->fresh()->stock);
         $this->assertSame(650.0, (float) $this->screen->fresh()->purchase_price);
@@ -252,6 +262,30 @@ class PurchaseTest extends TestCase
 
         $this->as($this->admin, 'POST', "/api/v1/purchases/{$folio}/payments", ['method' => 'cash', 'amount' => 100])->assertCreated();
         $this->assertDatabaseHas('supplier_payments', ['cash_shift_id' => $shiftId, 'method' => 'cash', 'amount' => 100]);
+    }
+
+    public function test_cashier_pays_cash_on_reception_from_her_shift(): void
+    {
+        $purchase = [
+            'supplier_id' => $this->supplier->id,
+            'supplier_invoice' => 'REM-77',
+            'pay_cash' => true,
+            'items' => [['product_id' => $this->screen->id, 'quantity' => 1]],
+        ];
+
+        // Sin turno abierto no se guarda nada: ni la compra ni el stock
+        $this->as($this->cashier, 'POST', '/api/v1/purchases', $purchase)
+            ->assertUnprocessable()->assertJsonValidationErrors('method');
+        $this->assertDatabaseMissing('purchases', ['supplier_invoice' => 'REM-77']);
+        $this->assertSame(0, $this->screen->fresh()->stock);
+
+        $shiftId = $this->as($this->cashier, 'POST', '/api/v1/cash-shifts', ['cash_register_id' => 1])->assertCreated()->json('data.id');
+
+        $this->as($this->cashier, 'POST', '/api/v1/purchases', $purchase)
+            ->assertCreated()
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.balance', 0);
+        $this->assertDatabaseHas('supplier_payments', ['cash_shift_id' => $shiftId, 'method' => 'cash', 'amount' => 600]);
     }
 
     public function test_admin_manages_suppliers(): void

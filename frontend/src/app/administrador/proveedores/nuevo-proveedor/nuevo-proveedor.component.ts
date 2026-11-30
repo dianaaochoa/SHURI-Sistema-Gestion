@@ -28,6 +28,8 @@ export class NuevoProveedorComponent {
   protected readonly limite = signal<number | null>(null);
   protected readonly surte = signal('');
   protected readonly intentado = signal(false);
+  /** Error de la API al guardar. */
+  protected readonly errorServidor = signal<string | null>(null);
 
   protected readonly errores = computed(() => {
     const e: Record<string, string> = {};
@@ -46,7 +48,9 @@ export class NuevoProveedorComponent {
     this.intentado.set(true);
     if (this.hayErrores()) return;
     const nombre = this.nombre().trim();
-    this.servicio.registrar({
+    this.errorServidor.set(null);
+    this.servicio
+      .registrar({
       nombre,
       rfc: this.rfc().trim().toUpperCase(),
       contacto: this.contacto().trim(),
@@ -55,8 +59,8 @@ export class NuevoProveedorComponent {
       condicion: this.condicion(),
       limite: this.condicion() === 'contado' ? 0 : this.limite() ?? 0,
       surte: this.surte().trim(),
-    });
-    this.guardado.emit(nombre);
+      })
+      .subscribe((r) => (r.ok ? this.guardado.emit(nombre) : this.errorServidor.set(r.mensaje)));
   }
 
   @HostListener('document:keydown.escape')

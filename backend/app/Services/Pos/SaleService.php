@@ -40,6 +40,7 @@ class SaleService
         private readonly AuditService $audit,
         private readonly WarrantyService $warranties,
         private readonly StorageService $storage,
+        private readonly ReturnService $returns,
     ) {}
 
     /** @param  array<string, mixed>  $data  validado por CheckoutRequest */
@@ -88,6 +89,14 @@ class SaleService
             }
 
             foreach ($payments as $payment) {
+                $folio = $payment['credit_note_folio'];
+                unset($payment['credit_note_folio']);
+
+                // Con nota de crédito se descuenta de su saldo (y no entra al efectivo del corte)
+                if ($folio) {
+                    $payment['credit_note_id'] = $this->returns->applyCreditNote($folio, $payment['amount'], $sale->customer_id)->id;
+                }
+
                 Payment::create(['sale_id' => $sale->id, 'cash_shift_id' => $shift->id] + $payment);
             }
 
@@ -123,7 +132,7 @@ class SaleService
             }
 
             // refresh(): `total` es una columna calculada por MySQL y no viene en el modelo recién creado
-            return $sale->refresh()->load(['saleItems', 'payments', 'cashier', 'customer', 'authorizedBy']);
+            return $sale->refresh()->load(['saleItems', 'payments.creditNote', 'cashier', 'customer', 'authorizedBy']);
         });
     }
 
@@ -366,6 +375,7 @@ class SaleService
                 'change_given' => $received !== null ? round($received - $amount, 2) : null,
                 'reference' => $payment['reference'] ?? null,
                 'card_last4' => $payment['card_last4'] ?? null,
+                'credit_note_folio' => $method === 'credit_note' ? ($payment['credit_note_folio'] ?? null) : null,
             ];
         }
 

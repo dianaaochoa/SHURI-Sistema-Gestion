@@ -22,6 +22,9 @@ use Illuminate\Validation\Rule;
  */
 class PurchasingController extends Controller
 {
+    /** Relaciones del pedido que usan las pantallas (SKU, orden y solicitud de cada renglón). */
+    private const ORDER_WITH = ['supplier', 'requestedBy', 'purchaseOrderItems.product', 'purchaseOrderItems.serviceOrder', 'purchaseOrderItems.partRequest'];
+
     public function __construct(private readonly PurchaseService $purchases) {}
 
     // ── Proveedores ───────────────────────────────────────────────────────
@@ -73,10 +76,16 @@ class PurchasingController extends Controller
     /** GET /purchase-orders?status= */
     public function orders(Request $request): AnonymousResourceCollection
     {
-        $status = $request->validate(['status' => ['nullable', 'in:draft,sent,partially_received,received,cancelled']])['status'] ?? null;
+        $data = $request->validate([
+            'status' => ['nullable', 'in:draft,sent,partially_received,received,cancelled'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:500'],
+        ]);
 
         return PurchaseOrderResource::collection(
-            PurchaseOrder::with(['supplier', 'purchaseOrderItems'])->when($status, fn ($q) => $q->where('status', $status))->latest('id')->paginate(30)
+            PurchaseOrder::with(self::ORDER_WITH)
+                ->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+                ->latest('id')
+                ->paginate($data['per_page'] ?? 30)
         );
     }
 
@@ -148,6 +157,7 @@ class PurchasingController extends Controller
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
             'items.*.product_id' => ['nullable', 'integer'],
+            'pay_cash' => ['nullable', 'boolean'],
         ], [], ['supplier_invoice' => 'factura del proveedor', 'items' => 'renglones recibidos', 'items.*.quantity' => 'cantidad recibida']);
 
         $order = $this->findOrder($folio);
@@ -156,12 +166,14 @@ class PurchasingController extends Controller
             return $order;
         }
 
-        $purchase = $this->purchases->receiveOrder($order, $request->user(), $data);
+        $purchase = DB::transaction(fn () => $this->payOnReception(
+            $this->purchases->receiveOrder($order, $request->user(), $data), $request, $data
+        ));
 
         return response()->json([
             'message' => "Mercancía recibida en la compra {$purchase->folio}. El stock ya se actualizó.",
             'data' => new PurchaseResource($purchase),
-            'purchase_order' => new PurchaseOrderResource($order->fresh(['supplier', 'purchaseOrderItems'])),
+            'purchase_order' => new PurchaseOrderResource($order->fresh(self::ORDER_WITH)),
         ], 201);
     }
 
@@ -173,15 +185,16 @@ class PurchasingController extends Controller
         $filters = $request->validate([
             'payment_status' => ['nullable', 'in:pending,partial,paid'],
             'supplier_id' => ['nullable', 'integer'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:500'],
         ]);
 
         return PurchaseResource::collection(
-            Purchase::with(['supplier', 'purchaseOrder'])
+            Purchase::with(['supplier', 'purchaseOrder', 'purchaseItems.product', 'user'])
                 ->when($filters['payment_status'] ?? null, fn ($q, $s) => $q->where('payment_status', $s))
                 ->when($filters['supplier_id'] ?? null, fn ($q, $id) => $q->where('supplier_id', $id))
                 ->orderBy('due_date')
                 ->latest('id')
-                ->paginate(30)
+                ->paginate($filters['per_page'] ?? 30)
         );
     }
 
@@ -209,6 +222,7 @@ class PurchasingController extends Controller
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:10000'],
             'items.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:999999.99'],
+            'pay_cash' => ['nullable', 'boolean'],
         ], [], ['supplier_id' => 'proveedor', 'supplier_invoice' => 'factura del proveedor', 'items' => 'productos']);
 
         $lines = array_map(fn ($item) => [
@@ -217,7 +231,9 @@ class PurchasingController extends Controller
             'unit_cost' => (float) ($item['unit_cost'] ?? Product::whereKey($item['product_id'])->value('purchase_price')),
         ], $data['items']);
 
-        $purchase = $this->purchases->registerPurchase((int) $data['supplier_id'], $lines, $request->user(), $data);
+        $purchase = DB::transaction(fn () => $this->payOnReception(
+            $this->purchases->registerPurchase((int) $data['supplier_id'], $lines, $request->user(), $data), $request, $data
+        ));
 
         return response()->json([
             'message' => "Compra {$purchase->folio} registrada. El stock ya se actualizó.",
@@ -248,9 +264,30 @@ class PurchasingController extends Controller
         ], 201);
     }
 
+    /**
+     * C7.6 · Caja paga al repartidor en efectivo al recibir: el pago sale de su turno abierto
+     * (sin turno, PurchaseService::pay responde 422 y no se guarda la compra).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function payOnReception(Purchase $purchase, Request $request, array $data): Purchase
+    {
+        if (empty($data['pay_cash'])) {
+            return $purchase;
+        }
+
+        $this->purchases->pay($purchase, $request->user(), [
+            'method' => 'cash',
+            'amount' => (float) $purchase->total,
+            'reference' => 'Pagado en caja al recibir',
+        ]);
+
+        return $purchase->fresh(['supplier', 'purchaseOrder', 'purchaseItems.product', 'user', 'supplierPayments']);
+    }
+
     private function findOrder(string $folio): PurchaseOrder|JsonResponse
     {
-        return PurchaseOrder::with(['supplier', 'purchaseOrderItems'])->where('folio', $folio)->first()
+        return PurchaseOrder::with(self::ORDER_WITH)->where('folio', $folio)->first()
             ?? response()->json(['message' => "No existe el pedido {$folio}.", 'code' => 'NOT_FOUND'], 404);
     }
 

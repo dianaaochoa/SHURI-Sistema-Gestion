@@ -175,8 +175,15 @@ export class PuntoDeVentaComponent {
     this.dispositivos.registrarVenta(cobrada, this.auth.sesion()?.nombre ?? '');
     // Se agrega al historial para imprimir el ticket de una vez; con la API, la recarga la reemplaza por la del servidor
     this.historial.registrar(cobrada, this.auth.sesion()?.nombre ?? '');
-    if (pago.factura) this.facturacion.timbrar({ cliente: cobrada.cliente.nombre, rfc: pago.factura.rfc, origen: `Venta ${cobrada.folio}`, total: cobrada.total, pidio: 'Caja' });
     this.aviso.set(this.mensajeCobro(cobrada));
+    if (pago.factura) {
+      const aviso = this.aviso();
+      this.facturacion
+        .facturarVentas([cobrada.folio], pago.factura, { cliente: cobrada.cliente.nombre, origen: `Venta ${cobrada.folio}`, total: cobrada.total })
+        .subscribe((r) => {
+          if (!r.ok) this.aviso.set(`${aviso} · no se facturó: ${r.mensaje}`);
+        });
+    }
     if (cobrada.imprimir && !this.documentos.venta(cobrada.folio)) {
       this.mostrarErrorImpresion(cobrada);
       return;

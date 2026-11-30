@@ -93,7 +93,7 @@ class PurchaseService
             $this->refreshEstimate($order);
             $this->audit->log('purchasing', 'purchase_order_created', "Pedido {$order->folio} en borrador", $by->id, 'purchase_orders', $order->id);
 
-            return $order->fresh(['supplier', 'purchaseOrderItems']);
+            return $order->fresh(['supplier', 'requestedBy', 'purchaseOrderItems.product', 'purchaseOrderItems.serviceOrder', 'purchaseOrderItems.partRequest']);
         });
     }
 
@@ -111,7 +111,7 @@ class PurchaseService
             $this->audit->log('purchasing', 'purchase_order_sent', "Pedido {$order->folio} enviado al proveedor", $by->id, 'purchase_orders', $order->id);
         });
 
-        return $order->fresh(['supplier', 'purchaseOrderItems']);
+        return $order->fresh(['supplier', 'requestedBy', 'purchaseOrderItems.product', 'purchaseOrderItems.serviceOrder', 'purchaseOrderItems.partRequest']);
     }
 
     /** Cancelar un pedido sin recibir: las solicitudes vuelven a "pendiente". */
@@ -128,7 +128,7 @@ class PurchaseService
             $this->audit->log('purchasing', 'purchase_order_cancelled', "Pedido {$order->folio} cancelado", $by->id, 'purchase_orders', $order->id);
         });
 
-        return $order->fresh(['supplier', 'purchaseOrderItems']);
+        return $order->fresh(['supplier', 'requestedBy', 'purchaseOrderItems.product', 'purchaseOrderItems.serviceOrder', 'purchaseOrderItems.partRequest']);
     }
 
     /**
@@ -238,7 +238,7 @@ class PurchaseService
             $this->audit->log('purchasing', 'purchase_registered', "Compra {$purchase->folio} por \${$subtotal}", $by->id, 'purchases', $purchase->id);
 
             // refresh(): `total` es una columna calculada por MySQL
-            return $purchase->refresh()->load(['supplier', 'purchaseItems.product']);
+            return $purchase->refresh()->load(['supplier', 'purchaseOrder', 'purchaseItems.product', 'user']);
         });
     }
 

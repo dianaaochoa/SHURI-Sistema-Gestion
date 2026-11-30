@@ -1,0 +1,14 @@
+# No se copian a la imagen: secretos, dependencias (se instalan dentro) ni archivos generados
+.env
+.env.*
+!.env.example
+vendor/
+node_modules/
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*.php
+.phpunit.result.cache
+tests/
+*.log

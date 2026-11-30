@@ -21,16 +21,18 @@ class InvoiceController extends Controller
 {
     public function __construct(private readonly InvoiceService $invoices) {}
 
-    /** GET /invoices?status=&type=&search= */
+    /** GET /invoices?status=&type=&search=&per_page= */
     public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
             'status' => ['nullable', 'in:issued,cancelled'],
             'type' => ['nullable', 'in:individual,global'],
             'search' => ['nullable', 'string', 'max:60'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:500'],
         ]);
 
-        $page = Invoice::with('customer')
+        // Con sus ventas (origen de la factura) y la que la sustituyó, para la lista AD6.1
+        $page = Invoice::with(['customer', 'sales', 'replacedBy'])
             ->when($filters['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($filters['type'] ?? null, fn ($q, $t) => $q->where('type', $t))
             ->when($filters['search'] ?? null, function ($q, $term) {
@@ -38,7 +40,7 @@ class InvoiceController extends Controller
                 $q->where(fn ($w) => $w->where('rfc', 'like', $like)->orWhere('business_name', 'like', $like)->orWhere('sat_uuid', 'like', $like));
             })
             ->latest('id')
-            ->paginate(30);
+            ->paginate($filters['per_page'] ?? 30);
 
         return response()->json([
             'stamps_remaining' => $this->invoices->stampsRemaining(),

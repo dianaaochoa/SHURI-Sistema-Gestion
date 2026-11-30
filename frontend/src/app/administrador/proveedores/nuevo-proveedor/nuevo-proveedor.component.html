@@ -59,6 +59,9 @@
       <span class="campo__control campo__control--40"><input class="campo__input" maxlength="80" placeholder="Ej. Pantallas, baterías y flex" [value]="surte()" (input)="surte.set($any($event.target).value)" /></span>
     </label>
 
+    @if (errorServidor(); as mensaje) {
+      <p class="aviso aviso--error" role="alert">No se guardó: {{ mensaje }}</p>
+    }
     <div class="modal__acciones">
       <button type="button" class="boton boton--contorno boton--44" (click)="cerrar.emit()">Cancelar</button>
       <button type="submit" class="boton boton--primario boton--44"><span class="icono" style="--icono: url(assets/iconos/check.svg)"></span>Guardar proveedor</button>

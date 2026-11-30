@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NEGOCIO } from '../../cajera/documentos/documentos.service';
-import { MensajesService } from '../../jefe/mensajes/mensajes.service';
+import { ChatPortalService } from './chat-portal.service';
 import { PortalService } from '../portal.service';
 
 /** P5.4 · Aviso arriba cuando el jefe contestó y el cliente aún no abre su chat. */
@@ -37,7 +37,7 @@ import { PortalService } from '../portal.service';
 })
 export class AvisoChatComponent {
   private readonly portal = inject(PortalService);
-  private readonly mensajes = inject(MensajesService);
+  private readonly chat = inject(ChatPortalService);
 
   protected readonly jefe = NEGOCIO.encargado;
   protected readonly iniciales = NEGOCIO.encargado.split(' ').map((p) => p[0]).join('').slice(0, 2);
@@ -50,15 +50,17 @@ export class AvisoChatComponent {
   /** El último mensaje del jefe sin leer en alguno de los equipos del cliente. */
   protected readonly aviso = computed(() => {
     const folios = new Set(this.portal.equipos().filter((e) => e.orden).map((e) => e.folio));
-    const sinLeer = this.mensajes
+    // La bandeja del portal solo dice cuántas respuestas hay sin leer; el texto se ve al abrir el chat
+    const sinLeer = this.chat
       .conversaciones()
-      .filter((c) => folios.has(c.folio))
-      .flatMap((c) => c.mensajes.filter((m) => m.de === 'jefe' && !m.leido).map((m) => ({ folio: c.folio, m })))
-      .sort((a, b) => b.m.fecha.localeCompare(a.m.fecha))[0];
+      .filter((c) => folios.has(c.folio) && c.noLeidas > 0)
+      .sort((a, b) => (b.ultimoEn ?? '').localeCompare(a.ultimoEn ?? ''))[0];
     if (!sinLeer) return null;
-    const clave = `${sinLeer.folio}-${sinLeer.m.fecha}`;
+    const fecha = sinLeer.ultimoEn ?? new Date().toISOString();
+    const clave = `${sinLeer.folio}-${fecha}`;
     if (this.ocultos().includes(clave)) return null;
-    const min = Math.round((Date.now() - new Date(sinLeer.m.fecha).getTime()) / 60_000);
-    return { clave, texto: sinLeer.m.texto, ruta: `/portal/chat/${sinLeer.folio.replace('#', '')}`, cuando: min < 1 ? 'Ahora' : min < 60 ? `Hace ${min} min` : 'Hoy' };
+    const min = Math.round((Date.now() - new Date(fecha).getTime()) / 60_000);
+    const texto = sinLeer.noLeidas === 1 ? `Te respondió sobre tu equipo ${sinLeer.folio}. Toca para leerlo.` : `Tienes ${sinLeer.noLeidas} respuestas sobre tu equipo ${sinLeer.folio}.`;
+    return { clave, texto, ruta: `/portal/chat/${sinLeer.folio.replace('#', '')}`, cuando: min < 1 ? 'Ahora' : min < 60 ? `Hace ${min} min` : 'Hoy' };
   });
 }

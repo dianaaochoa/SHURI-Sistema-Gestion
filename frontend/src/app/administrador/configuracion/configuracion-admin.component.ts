@@ -58,7 +58,13 @@ export class ConfiguracionAdminComponent {
       return;
     }
     this.error.set('');
-    const delTaller = this.servicio.guardar(this.auth.sesion()?.nombre ?? '');
+    const { delTaller, envio } = this.servicio.guardar(this.auth.sesion()?.nombre ?? '');
+    envio.subscribe((e) => {
+      if (e) {
+        this.aviso.set('');
+        this.error.set(`No se guardó en el servidor: ${e}`);
+      }
+    });
     // La caja toma el fondo y las cajas nuevas al abrir el siguiente turno.
     const cajas = this.servicio.guardada().cajas;
     this.caja.fondoAsignado = cajas[0]?.fondo ?? this.caja.fondoAsignado;

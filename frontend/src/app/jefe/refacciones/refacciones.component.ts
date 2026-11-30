@@ -49,6 +49,8 @@ export class RefaccionesComponent implements OnInit {
 
   protected readonly vista = signal<Vista>('solicitudes');
   protected readonly aviso = signal<string | null>(null);
+  /** Error de la API en la última acción. */
+  protected readonly errorServidor = signal<string | null>(null);
   protected readonly pasos = PASOS;
   protected readonly estadosPieza = ESTADOS_PIEZA;
 
@@ -191,19 +193,30 @@ export class RefaccionesComponent implements OnInit {
   }
 
   protected elegir(vista: Vista): void {
-    this.aviso.set(null);
+    this.limpiar();
     this.router.navigate([], { queryParams: { vista: vista === 'solicitudes' ? null : vista } });
   }
 
   // ---------- Acciones ----------
   protected entregar(s: Solicitud): void {
-    this.servicio.entregar(s.id, this.jefe);
-    this.aviso.set(`${s.id} · ${s.nombre} entregada a ${s.tecnico}: se descontó del inventario y se cargó a ${s.orden}`);
+    this.limpiar();
+    this.servicio.entregar(s.id, this.jefe).subscribe((r) => {
+      if (!r.ok) this.errorServidor.set(r.mensaje);
+      else this.aviso.set(`${s.id} · ${s.nombre} entregada a ${s.tecnico}: se descontó del inventario y se cargó a ${s.orden}`);
+    });
   }
 
   protected rechazar(s: Solicitud): void {
-    this.servicio.rechazar(s.id, this.jefe);
-    this.aviso.set(`${s.id} rechazada · ${s.tecnico.split(' ')[0]} recibe el aviso en su banco`);
+    this.limpiar();
+    this.servicio.rechazar(s.id, this.jefe).subscribe((r) => {
+      if (!r.ok) this.errorServidor.set(r.mensaje);
+      else this.aviso.set(`${s.id} rechazada · ${s.tecnico.split(' ')[0]} recibe el aviso en su banco`);
+    });
+  }
+
+  private limpiar(): void {
+    this.aviso.set(null);
+    this.errorServidor.set(null);
   }
 
   protected terminado(mensaje: string): void {

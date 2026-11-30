@@ -1,10 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Observable, catchError, concatMap, forkJoin, from, last, map, of, shareReplay, tap, toArray } from 'rxjs';
+import { Observable, catchError, concatMap, defer, forkJoin, from, map, of, shareReplay, tap, throwError, toArray } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../acceso/auth.service';
 import { mensajeDeError } from '../../api/errores-api';
+import { CompraApi, PedidoApi, ProveedorApi, RECIBE_API, TERMINOS, compraDeApi, diaApi, pedidoDeApi } from './compras.api';
 import { MovimientoApi, PREFIJO_USO_INTERNO, ProductoApi, TIPO_DE_CATEGORIA, ajusteDeApi, movimientoDeApi, productoDeApi } from './inventario.api';
 import {
   AJUSTES_DEMO,
@@ -16,6 +17,7 @@ import {
   LineaEntrada,
   PEDIDOS_DEMO,
   PRODUCTOS_DEMO,
+  PROVEEDORES,
   Pedido,
   ProductoInventario,
   TipoAjuste,
@@ -110,7 +112,7 @@ export class InventarioService {
   readonly conApi = this.desdeApi.asReadonly();
   /** Categorías de la API (para elegir la de cada tipo al dar de alta). */
   private categorias: { id: number; name: string; type: ProductoApi['type'] }[] = [];
-  private proveedoresApi: { id: number; name: string }[] = [];
+  private proveedoresApi: ProveedorApi[] = [];
   /** Kardex por SKU (C7.6), se carga al abrir los movimientos del producto. */
   private readonly kardex = signal<Record<string, Movimiento[]>>({});
 
@@ -124,6 +126,8 @@ export class InventarioService {
           this.desdeApi.set(false);
           this.productos.set(PRODUCTOS_DEMO);
           this.ajustes.set(AJUSTES_DEMO);
+          this.pedidos.set(PEDIDOS_DEMO);
+          this.entradas.set(ENTRADAS_DEMO);
           this.kardex.set({});
         }
       });
@@ -146,6 +150,7 @@ export class InventarioService {
         this.error.set(null);
         this.cargando.set(false);
         this.cargarAjustes();
+        this.cargarCompras();
       },
       error: (e) => {
         this.error.set(mensajeDeError(e));
@@ -154,8 +159,55 @@ export class InventarioService {
     });
     this.http.get<{ data: { id: number; name: string; type: ProductoApi['type'] }[] }>(`${this.api}/categories`).subscribe({ next: (r) => (this.categorias = r.data), error: () => undefined });
     if (permisos.some((p) => ['suppliers.manage', 'purchasing.orders', 'inventory.stock_in'].includes(p))) {
-      this.http.get<{ data: { id: number; name: string }[] }>(`${this.api}/suppliers`).subscribe({ next: (r) => (this.proveedoresApi = r.data), error: () => undefined });
+      this.http.get<{ data: ProveedorApi[] }>(`${this.api}/suppliers`).subscribe({ next: (r) => this.ponerProveedores(r.data), error: () => undefined });
     }
+  }
+
+  /**
+   * Las pantallas eligen el proveedor de la lista PROVEEDORES (nombres): con la API se
+   * reemplaza su contenido por los proveedores activos dados de alta.
+   */
+  ponerProveedores(lista: ProveedorApi[]): void {
+    this.proveedoresApi = lista;
+    const activos = lista.filter((p) => p.is_active).map((p) => p.name);
+    if (activos.length) PROVEEDORES.splice(0, PROVEEDORES.length, ...activos);
+  }
+
+  /** Días de crédito del proveedor (para la fecha de vencimiento de una compra a crédito). */
+  diasCredito(nombre: string): number {
+    return this.proveedoresApi.find((p) => p.name === nombre)?.credit_days || 15;
+  }
+
+  /**
+   * J5.4 / C7.5 · Pedidos por recibir (GET /purchase-orders) y entradas con factura (GET /purchases).
+   * Cada uno solo con el permiso que lo deja ver; sin él la lista queda vacía.
+   */
+  cargarCompras(): void {
+    const permisos = this.auth.sesion()?.permisos ?? [];
+    const verPedidos = permisos.some((p) => ['suppliers.manage', 'purchasing.orders', 'inventory.stock_in'].includes(p));
+    const verCompras = permisos.some((p) => ['suppliers.manage', 'inventory.stock_in'].includes(p));
+    forkJoin({
+      pedidos: verPedidos ? this.http.get<{ data: PedidoApi[] }>(`${this.api}/purchase-orders`, { params: { per_page: 500 } }).pipe(map((r) => r.data)) : of<PedidoApi[]>([]),
+      compras: verCompras ? this.http.get<{ data: CompraApi[] }>(`${this.api}/purchases`, { params: { per_page: 500 } }).pipe(map((r) => r.data)) : of<CompraApi[]>([]),
+    }).subscribe({
+      next: ({ pedidos, compras }) => {
+        const abiertos = pedidos.filter((p) => ['draft', 'sent', 'partially_received'].includes(p.status));
+        this.pedidos.set(abiertos.map(pedidoDeApi).filter((p) => p.lineas.length));
+        // "Recibido parcial" en la última entrada de un pedido al que aún le falta mercancía
+        const faltan = new Map(pedidos.filter((p) => p.status === 'partially_received').map((p) => [p.folio, (p.items ?? []).reduce((s, i) => s + i.pending_quantity, 0)]));
+        const vistos = new Set<string>();
+        const entradas = [...compras]
+          .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+          .map((c) => {
+            const pedido = c.purchase_order_folio ?? '';
+            const ultima = !!pedido && !vistos.has(pedido);
+            if (pedido) vistos.add(pedido);
+            return compraDeApi(c, ultima ? faltan.get(pedido) : undefined);
+          });
+        this.entradas.set(entradas);
+      },
+      error: () => undefined,
+    });
   }
 
   /** C7.4 · Historial de ajustes: conteos, mermas y uso interno. */
@@ -194,7 +246,8 @@ export class InventarioService {
   /** Dispara la petición aunque nadie se suscriba y comparte el resultado. */
   private enviar<T>(peticion: Observable<ResultadoInventario<T>>): Observable<ResultadoInventario<T>> {
     const r = peticion.pipe(
-      catchError((e) => of<ResultadoInventario<T>>({ ok: false, mensaje: mensajeDeError(e) })),
+      // Los Error propios (validaciones antes de llamar a la API) traen su mensaje; los HTTP, el de la API
+      catchError((e) => of<ResultadoInventario<T>>({ ok: false, mensaje: e instanceof Error ? e.message : mensajeDeError(e) })),
       shareReplay(1),
     );
     r.subscribe();
@@ -231,11 +284,44 @@ export class InventarioService {
     return `PED-${String(Math.max(124, ...folios.map((f) => Number(f.slice(4)))) + 1).padStart(4, '0')}`;
   }
 
-  /** J5.2 / J5.5 · El jefe registra un pedido; caja lo verá en "Pedidos por recibir" (C7.5). */
-  registrarPedido(datos: Omit<Pedido, 'folio' | 'creado'>): Pedido {
-    const pedido: Pedido = { ...datos, folio: this.siguientePedido(), creado: new Date().toISOString() };
-    this.pedidos.update((lista) => [...lista, pedido]);
-    return pedido;
+  /**
+   * J5.2 / J5.5 · El jefe registra un pedido; caja lo verá en "Pedidos por recibir" (C7.5).
+   * Con la API se crea (POST /purchase-orders) y se envía al proveedor en seguida (…/send).
+   * `solicitudes`: folios de solicitudes del taller que entran al pedido (pasan a "pedida").
+   */
+  registrarPedido(datos: Omit<Pedido, 'folio' | 'creado'>, solicitudes: string[] = []): Observable<ResultadoInventario<Pedido>> {
+    if (!this.desdeApi()) {
+      const pedido: Pedido = { ...datos, folio: this.siguientePedido(), creado: new Date().toISOString() };
+      this.pedidos.update((lista) => [...lista, pedido]);
+      return of({ ok: true, valor: pedido, mensaje: '' });
+    }
+    const proveedor = this.proveedorId(datos.proveedor);
+    if (!proveedor) return of({ ok: false, mensaje: `${datos.proveedor} no está dado de alta como proveedor.` });
+    const items = datos.lineas.map((l) => {
+      const p = this.buscar(l.sku);
+      return p?.id ? { product_id: p.id, quantity: l.cantidad, unit_cost: l.costo } : { description: l.descripcion ?? l.sku, quantity: l.cantidad, unit_cost: l.costo };
+    });
+    const hoy = diaApi(new Date().toISOString());
+    const cuerpo = {
+      supplier_id: proveedor,
+      part_requests: solicitudes.length ? solicitudes : undefined,
+      items: items.length ? items : undefined,
+      expected_date: diaApi(datos.llega) < hoy ? hoy : diaApi(datos.llega),
+      payment_terms: TERMINOS[datos.pago],
+      receive_at: RECIBE_API[datos.recibe ?? ''] ?? 'counter',
+      notify_technician: true,
+      notes: datos.nota?.slice(0, 255) || null,
+    };
+    return this.enviar(
+      this.http.post<{ data: PedidoApi }>(`${this.api}/purchase-orders`, cuerpo).pipe(
+        concatMap((r) => this.http.post<{ message: string; data: PedidoApi }>(`${this.api}/purchase-orders/${r.data.folio}/send`, {})),
+        map((r) => {
+          const pedido = pedidoDeApi(r.data);
+          this.pedidos.update((lista) => [...lista.filter((p) => p.folio !== pedido.folio), pedido]);
+          return { ok: true as const, valor: pedido, mensaje: r.message };
+        }),
+      ),
+    );
   }
 
   /** J5.1 · Entrega piezas al técnico: salen del stock y se libera lo apartado para esa orden. */
@@ -464,23 +550,62 @@ export class InventarioService {
       return of({ ok: true, valor: entrada, mensaje: '' });
     }
 
-    const nota = `Entrada ${datos.documento} · ${datos.proveedor}`.slice(0, 255);
-    const lineas = datos.lineas.filter((l) => this.buscar(l.sku)?.id && l.cantidad > 0);
-    if (!lineas.length) return of({ ok: false, mensaje: 'Agrega al menos un producto del catálogo.' });
     return this.enviar(
-      from(lineas).pipe(
-        concatMap((l) =>
-          this.http
-            .post<{ product: ProductoApi }>(`${this.api}/inventory/stock-in`, { product_id: this.buscar(l.sku)!.id, quantity: l.cantidad, reason: l.orden ? `${nota} · para ${l.orden}` : nota })
-            .pipe(tap((r) => this.ponerProducto(r.product))),
-        ),
-        last(),
-        map((): ResultadoInventario<Entrada> => {
+      defer(() => this.compraEnApi(datos)).pipe(
+        map((r): ResultadoInventario<Entrada> => {
+          const guardada = compraDeApi(r.data);
+          // El stock ya subió en el servidor: se refleja sin recargar todo el catálogo
+          for (const l of datos.lineas) this.moverStock(l.sku, l.cantidad);
           local();
-          return { ok: true, valor: entrada, mensaje: '' };
+          // La entrada local se reemplaza por la que guardó la API
+          this.entradas.update((lista) => [guardada, ...lista.filter((e) => e.folio !== entrada.folio && e.folio !== guardada.folio)]);
+          // Lo que quede pendiente de un pedido recibido en parte vuelve a "Pedidos por recibir"
+          this.cargarCompras();
+          return { ok: true, valor: guardada, mensaje: r.message };
         }),
       ),
     );
+  }
+
+  /**
+   * C7.3 · Con pedido: POST /purchase-orders/{folio}/receive con cada renglón recibido.
+   * Sin pedido: compra directa POST /purchases. Efectivo = pagado en caja al recibir (pay_cash);
+   * crédito = vence según los días de crédito del proveedor.
+   */
+  private compraEnApi(datos: NuevaEntrada): Observable<{ message: string; data: CompraApi }> {
+    const subtotal = redondear(datos.lineas.reduce((s, l) => s + l.cantidad * l.costo, 0));
+    const comun = {
+      supplier_invoice: datos.documento.slice(0, 40),
+      tax: redondear(subtotal * IVA),
+      due_date: datos.pago === 'credito' ? diaApi(new Date(Date.now() + this.diasCredito(datos.proveedor) * 86_400_000).toISOString()) : null,
+      notes: datos.nota?.slice(0, 255) || null,
+      pay_cash: datos.pago === 'efectivo',
+    };
+    const falla = (mensaje: string) => throwError(() => new Error(mensaje));
+    const pedido = datos.pedido ? this.pedidos().find((p) => p.folio === datos.pedido) : undefined;
+    if (pedido) {
+      const usados = new Set<number>();
+      const items = [];
+      for (const l of datos.lineas.filter((x) => x.cantidad > 0)) {
+        const libres = pedido.lineas.filter((x) => x.itemId && !usados.has(x.itemId) && x.sku === l.sku);
+        const renglon = libres.find((x) => !x.orden || !l.orden || x.orden === l.orden) ?? libres[0];
+        if (!renglon) return falla(`${l.nombre} no viene en el pedido ${pedido.folio}: regístralo en otra entrada.`);
+        usados.add(renglon.itemId!);
+        items.push({ item_id: renglon.itemId, quantity: l.cantidad, unit_cost: l.costo, product_id: this.buscar(l.sku)?.id });
+      }
+      return this.http.post<{ message: string; data: CompraApi }>(`${this.api}/purchase-orders/${pedido.folio}/receive`, { ...comun, items });
+    }
+    const proveedor = this.proveedorId(datos.proveedor);
+    if (!proveedor) return falla(`${datos.proveedor} no está dado de alta como proveedor.`);
+    const lineas = datos.lineas.filter((l) => this.buscar(l.sku)?.id && l.cantidad > 0);
+    if (!lineas.length) return falla('Agrega al menos un producto del catálogo.');
+    const hoy = diaApi(new Date().toISOString());
+    return this.http.post<{ message: string; data: CompraApi }>(`${this.api}/purchases`, {
+      ...comun,
+      supplier_id: proveedor,
+      purchase_date: diaApi(datos.fecha) > hoy ? hoy : diaApi(datos.fecha),
+      items: lineas.map((l) => ({ product_id: this.buscar(l.sku)!.id, quantity: l.cantidad, unit_cost: l.costo })),
+    });
   }
 
   // ---------- Ajustes (C7.4) ----------

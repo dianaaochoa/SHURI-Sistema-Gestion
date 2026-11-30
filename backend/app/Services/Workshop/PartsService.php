@@ -191,7 +191,7 @@ class PartsService
             'reason' => $data['reason'],
             'condition' => $data['condition'] ?? null,
             'status' => 'pending',
-        ])->load('orderPart.product', 'orderPart.serviceOrder');
+        ])->load('orderPart.product', 'orderPart.serviceOrder', 'orderPart.partRequest');
     }
 
     /**
@@ -231,7 +231,7 @@ class PartsService
                 .($toStock ? ' (regresó al stock).' : ' (no regresó al stock).'));
         });
 
-        return $return->fresh(['orderPart.product', 'orderPart.serviceOrder', 'receivedBy']);
+        return $return->fresh(['orderPart.product', 'orderPart.serviceOrder', 'orderPart.partRequest', 'technician', 'receivedBy']);
     }
 
     /** Quienes atienden las solicitudes (permiso parts.handle). */

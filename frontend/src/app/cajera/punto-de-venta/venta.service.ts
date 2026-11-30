@@ -24,6 +24,8 @@ export interface Linea {
   /** null en productos temporales (no salen del inventario). */
   disponibles: number | null;
   nota?: string;
+  /** Renglón de la venta en la API (para devolverlo, C3). */
+  itemId?: number;
 }
 
 /** Descuento a toda la venta (C2.6): en % o en $ sobre el total con IVA. */
@@ -327,10 +329,16 @@ export class VentaService {
       return { type: 'product', product_id: producto.id, quantity: l.cantidad, discount_pct: pct(l.descuento) };
     });
     const metodoApi = { efectivo: 'cash', tarjeta: 'card', transferencia: 'transfer' } as const;
-    const payments =
+    // Con nota de crédito: la nota paga su parte y el resto se cobra con la forma elegida (con su monto)
+    const nota = pago.nota && pago.nota.monto > 0 ? pago.nota : null;
+    const resto = nota ? redondear(this.total() - nota.monto) : null;
+    const otros =
       pago.metodo === 'mixto'
         ? (pago.partes ?? []).filter((p) => (p.monto ?? 0) > 0).map((p) => ({ method: metodoApi[p.metodo], amount: p.monto, reference: p.referencia || null }))
-        : [{ method: metodoApi[pago.metodo], amount_received: pago.metodo === 'efectivo' ? pago.recibido : null, reference: pago.referencia || null }];
+        : resto !== null && resto <= 0.005
+          ? []
+          : [{ method: metodoApi[pago.metodo], amount: resto ?? undefined, amount_received: pago.metodo === 'efectivo' ? pago.recibido : null, reference: pago.referencia || null }];
+    const payments = nota ? [{ method: 'credit_note', credit_note_folio: nota.folio, amount: otros.length ? nota.monto : undefined }, ...otros] : otros;
     const cliente = this.cliente();
 
     type Respuesta = { data: { folio: string; total: number; subtotal: number; tax: number; change: number } };
@@ -359,6 +367,7 @@ export class VentaService {
             iva: r.data.tax,
             recibido: pago.recibido,
             referencia: pago.referencia,
+            nota: pago.nota,
           };
           this.cancelar();
           this.numeroFolio.set(this.siguienteFolio++);

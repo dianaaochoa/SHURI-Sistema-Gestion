@@ -9,6 +9,7 @@
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
 ![PHP](https://img.shields.io/badge/PHP-8.1+-777BB4?logo=php&logoColor=white)
 ![Git Flow](https://img.shields.io/badge/Workflow-Git%20Flow-F05032?logo=git&logoColor=white)
+[![CI](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions/workflows/ci.yml/badge.svg)](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions/workflows/ci.yml)
 
 | | |
 |---|---|
@@ -46,11 +47,13 @@
 16. [Instalación y ejecución local](#-16-instalación-y-ejecución-local)
 17. [Estructura del repositorio](#-17-estructura-del-repositorio)
 
-**Unidades 3 y 4 — Implementación, pruebas y liberación**
+**Unidades 3 y 4 — Implementación, pruebas, liberación y despliegue**
 
 18. [Pruebas y calidad](#-18-pruebas-y-calidad)
-19. [Liberación, despliegue y versiones](#-19-liberación-despliegue-y-versiones)
-20. [Seguimiento del proyecto](#-20-seguimiento-del-proyecto)
+19. [Integración continua (CI)](#️-19-integración-continua-ci)
+20. [Despliegue en producción](#-20-despliegue-en-producción)
+21. [Liberación y versiones](#-21-liberación-y-versiones)
+22. [Seguimiento del proyecto](#-22-seguimiento-del-proyecto)
 
 ---
 
@@ -952,25 +955,30 @@ SHURI-Sistema-Gestion/
 
 ---
 
-# 📙 UNIDADES 3 y 4 — Implementación, Pruebas y Liberación
+# 📙 UNIDADES 3 y 4 — Implementación, Pruebas, Liberación y Despliegue
 
 ## 🧪 18. Pruebas y calidad
 
+La estrategia completa está en [`docs/pruebas/`](docs/pruebas/README.md):
+
 | Documento | Contenido |
 |---|---|
-| [Plan de pruebas](docs/pruebas/plan-de-pruebas.md) | Objetivos, alcance, tipos de prueba, ambientes, criterios de entrada, salida y aceptación, herramientas, responsables y calendario |
-| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 68 casos con ID, descripción, precondiciones, pasos, resultado esperado y obtenido, estado y evidencia |
-| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | Cada error encontrado con su severidad, pasos para reproducirlo, resolución y commit de corrección |
+| [Plan de pruebas](docs/pruebas/plan-de-pruebas.md) | Objetivos, alcance, tipos de prueba, herramientas, ambientes, criterios de entrada, salida y aceptación, responsables, calendario y riesgos |
+| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 107 casos con ID, precondiciones, pasos, resultado esperado y obtenido, estado y prueba automática que los respalda; trazabilidad a los requisitos y pruebas manuales por rol |
+| [Pruebas de seguridad](docs/pruebas/pruebas-de-seguridad.md) | Controles organizados según OWASP: autenticación, MFA, sesiones, autorización, inyección SQL, XSS, CSRF, datos sensibles y auditoría |
+| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | 23 defectos con severidad, pasos para reproducir, causa, resolución y estado |
 
-### 18.1 Tipos de prueba y estado
+### 18.1 Resumen de las pruebas automatizadas
 
-| Tipo | Herramienta | Estado |
-|---|---|---|
-| Unitarias e integración del backend (API + MySQL) | PHPUnit | ✅ **299 pruebas aprobadas, 1,653 verificaciones** |
-| Seguridad (autenticación, autorización, sesiones, recuperación, encabezados OWASP) | PHPUnit | ✅ Incluidas en las 299 · ⏳ faltan SQLi, XSS, CSRF e IDOR explícitas |
-| Unitarias del frontend | Jasmine + Karma | ⏳ Pendiente (Félix) |
-| Funcionales / E2E | Playwright | ⏳ Pendiente (Félix) |
-| Integración continua | GitHub Actions | ⏳ Pendiente (Brisa) |
+| Tipo | Herramienta | Cantidad | Resultado |
+|---|---|---:|---|
+| Unitarias del backend | PHPUnit | 6 | ✅ |
+| Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 307 | ✅ |
+| Seguridad (incluidas en las anteriores) | PHPUnit + revisión OWASP | — | ✅ |
+| Unitarias del frontend | Jasmine + Karma | 1 | ✅ |
+| Compilación de producción del frontend | Angular CLI | — | ✅ sin errores |
+| Funcionales / E2E | Playwright | — | ⏳ Pendiente |
+| **Total automatizadas** | | **314** | **✅ 0 fallas** (29 nov 2026) |
 
 ### 18.2 Cómo ejecutar las pruebas
 
@@ -979,21 +987,110 @@ SHURI-Sistema-Gestion/
 cd backend
 php artisan test                     # toda la suite
 php artisan test --filter=PosTest    # un solo archivo
-php artisan test --coverage          # con reporte de cobertura (requiere PCOV o Xdebug)
 
 # Frontend
 cd frontend
-ng build                             # compilación de producción
-ng test --watch=false --code-coverage
+npx ng build                                              # compilación de producción
+npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 ```
+
+Las mismas pruebas corren automáticamente en cada Pull Request ([sección 19](#️-19-integración-continua-ci)).
 
 ### 18.3 Reportar un error
 
-**Issues → New issue → 🐞 Bug**. La plantilla pide la severidad, los pasos para reproducirlo, el resultado esperado y el obtenido. El PR que lo corrige debe incluir `Closes #número`.
+**Issues → New issue → 🐞 Bug**. La plantilla pide la severidad, los pasos para reproducirlo y el resultado esperado y obtenido. El PR que lo corrige debe incluir `Closes #número`.
 
 ---
 
-## 🚀 19. Liberación, despliegue y versiones
+## ⚙️ 19. Integración continua (CI)
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en **GitHub Actions** en cada Pull Request hacia `develop` o `main` y en cada push a `develop`, `main`, `feature/*` y `fix/*`:
+
+| Trabajo | Pasos |
+|---|---|
+| **Backend · Laravel** | Levanta MySQL 8 en un contenedor → instala PHP 8.3 y las dependencias de Composer → prepara el `.env` de pruebas → `php artisan test`. |
+| **Frontend · Angular** | Instala Node 20 y las dependencias (`npm ci`) → `ng build --configuration production` → pruebas unitarias en Chrome headless con reporte de cobertura (se guarda como artefacto de la ejecución). |
+
+Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#74-definition-of-done)). Cada ejecución queda en la pestaña [Actions](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions) con su registro completo.
+
+---
+
+## 🌐 20. Despliegue en producción
+
+> **Estado (29 nov 2026):** la configuración para desplegar está lista ([`render.yaml`](render.yaml), [`backend/Dockerfile`](backend/Dockerfile), [`frontend/vercel.json`](frontend/vercel.json)). Las direcciones de esta sección se actualizan con las definitivas al publicar.
+
+### 20.1 Arquitectura de producción
+
+| Parte | Servicio | Dirección | Cómo se publica |
+|---|---|---|---|
+| Frontend (Angular) | **Vercel** | `https://<proyecto>.vercel.app` | Automático en cada push a `main` ([`frontend/vercel.json`](frontend/vercel.json)). |
+| API (Laravel) | **Render** (Docker) | `https://shuri-api.onrender.com/api/v1` | Automático en cada push a `main` ([`render.yaml`](render.yaml), [`backend/Dockerfile`](backend/Dockerfile)). |
+| Base de datos | **Aiven** (MySQL 8, plan gratuito) | Conexión cifrada con SSL | Las migraciones corren al arrancar la API. |
+| Correo (MFA, avisos) | **Brevo** (SMTP) | `smtp-relay.brevo.com:587` | — |
+
+Los tres servicios dan **HTTPS** automático. La API está detrás del proxy de Render, que termina el HTTPS (`TRUSTED_PROXIES=*`), así que Laravel envía la cabecera HSTS.
+
+```mermaid
+flowchart LR
+    U["👥 Usuarios"] -- HTTPS --> V["Vercel<br/>Angular (estático)"]
+    V -- "HTTPS · JSON · token Bearer" --> R["Render<br/>Laravel + Apache (Docker)"]
+    R -- "SSL" --> A[("Aiven<br/>MySQL 8")]
+    R -- "SMTP TLS" --> B["Brevo<br/>correo"]
+```
+
+### 20.2 Variables de entorno de producción
+
+Se capturan en el panel de cada servicio; **ninguna contraseña está en el repositorio**.
+
+| Variable | Valor | Dónde se obtiene |
+|---|---|---|
+| `APP_ENV` / `APP_DEBUG` | `production` / `false` | Fijas en `render.yaml` |
+| `APP_KEY` | `base64:…` | `php artisan key:generate --show` en local |
+| `APP_URL` | `https://shuri-api.onrender.com` | Dirección del servicio en Render |
+| `FRONTEND_URL` | `https://<proyecto>.vercel.app` | Dirección de Vercel (CORS solo acepta este origen) |
+| `PORTAL_URL` / `STAFF_LOGIN_URL` | `…/portal` · `…/iniciar-sesion` | Para los enlaces de los correos |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | — | Panel del servicio MySQL en Aiven |
+| `DB_SSL_CA_CERT` | Texto completo del certificado (`-----BEGIN CERTIFICATE-----…`) | Aiven → *CA certificate* |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | — | Brevo → *SMTP & API* |
+| `LOG_CHANNEL` | `stderr` | Los registros aparecen en la pestaña **Logs** de Render |
+
+La URL de la API del frontend está en [`frontend/src/environments/environment.prod.ts`](frontend/src/environments/environment.prod.ts); `ng build` la usa en lugar de la de desarrollo.
+
+### 20.3 Pasos de despliegue
+
+**1. Base de datos (Aiven)**
+1. Crear un servicio **MySQL** en el plan *Free*.
+2. Desde una computadora del equipo, con los datos de Aiven en el `.env` local (y `MYSQL_ATTR_SSL_CA` con la ruta del certificado descargado):
+   ```bash
+   cd backend
+   php artisan migrate --force             # tablas, vistas, triggers y procedimientos
+   php artisan db:seed --class=CatalogSeeder --force
+   php artisan shuri:create-superuser <usuario> <correo> "<Nombre completo>"
+   ```
+   El súper usuario entra con la contraseña temporal que muestra el comando y desde **Usuarios y permisos** da de alta al resto del personal con sus correos reales (los códigos MFA llegan ahí).
+
+**2. API (Render)**
+1. *New → Blueprint* y elegir este repositorio: Render lee [`render.yaml`](render.yaml).
+2. Capturar las variables marcadas como secretas (tabla anterior).
+3. Render construye la imagen con el [`Dockerfile`](backend/Dockerfile). Al arrancar, [`docker/start.sh`](backend/docker/start.sh) guarda la configuración en caché, corre las migraciones pendientes y levanta Apache.
+4. Verificar: `https://shuri-api.onrender.com/api/v1/security-questions` responde JSON.
+
+**3. Frontend (Vercel)**
+1. *Add New → Project*, elegir el repositorio y poner **Root Directory** = `frontend`. Vercel lee [`vercel.json`](frontend/vercel.json): compila con `ng build` y publica `dist/frontend/browser`.
+2. Las rutas de Angular se reescriben a `index.html`, así recargar `/cajera/punto-de-venta` no da 404.
+3. Copiar la dirección de Vercel en `FRONTEND_URL` de Render y volver a desplegar la API.
+
+### 20.4 Limitaciones del plan gratuito
+
+| Limitación | Efecto | Cómo se maneja |
+|---|---|---|
+| Render apaga el servicio tras ~15 min sin uso | La primera petición tarda cerca de un minuto | Abrir la API antes de usarla o presentar. |
+| Sin tareas programadas en el plan gratuito | El proceso diario de resguardo corre solo mientras el servicio está despierto (`schedule:work`) | En un servidor de pago se usaría el cron de [`backend/README.md` §4.6](backend/README.md#46-despliegue-en-un-servidor). |
+| Sin terminal en el servidor | Los comandos de administración se corren desde una computadora conectada a la base de Aiven | Paso 1 de §20.3. |
+
+---
+
+## 🚀 21. Liberación y versiones
 
 El proceso completo está en [`docs/release/proceso-de-release.md`](docs/release/proceso-de-release.md):
 
@@ -1014,7 +1111,7 @@ El proceso completo está en [`docs/release/proceso-de-release.md`](docs/release
 
 ---
 
-## 📊 20. Seguimiento del proyecto
+## 📊 22. Seguimiento del proyecto
 
 - **Tareas:** cada tarea es una [Issue](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/issues) asignada por la líder, con su criterio de terminado y el criterio de la rúbrica que cubre.
 - **Sprints:** cada sprint es un [Milestone](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/milestones) con fecha de cierre y porcentaje de avance.
