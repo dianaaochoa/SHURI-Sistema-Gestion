@@ -6,7 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
-Formará parte de la versión `v0.4.0`.
+### Pendiente para la siguiente versión
+- Pruebas unitarias del frontend ampliadas y pruebas E2E con Playwright.
+- Publicar el despliegue con HTTPS y registrar las direcciones definitivas.
+- Monitoreo (endpoint de salud) y manual de usuario.
+
+## [0.4.0] - 2026-11-29
+
+Integración de la Unidad 4: integración continua, configuración de despliegue, pruebas de seguridad y documentación de pruebas unificada.
 
 ### Agregado
 - **Integración continua** con GitHub Actions (Brisa): pruebas del backend con MySQL 8, compilación de producción y pruebas unitarias del frontend con reporte de cobertura, en cada push y Pull Request.
@@ -14,11 +21,6 @@ Formará parte de la versión `v0.4.0`.
 - **Pruebas de seguridad** documentadas según OWASP (`docs/pruebas/pruebas-de-seguridad.md`).
 - Integración con la API de refacciones, chat del portal, autofactura del cliente y notificaciones.
 - Plan de pruebas, casos de prueba y registro de defectos **unificados** (Diana y Brisa): un solo plan, casos principales y por módulo, y 23 defectos registrados.
-
-### Pendiente para la siguiente versión
-- Pruebas unitarias del frontend ampliadas y pruebas E2E con Playwright.
-- Publicar el despliegue con HTTPS y registrar las direcciones definitivas.
-- Monitoreo (endpoint de salud) y manual de usuario.
 
 ## [0.3.0] - 2026-11-29
 
@@ -78,7 +80,8 @@ PR #3, #4 y #5 · Documentación de las Unidades 1 y 2, prototipo y modelo de da
 ### Agregado
 - Estructura inicial del proyecto con Laravel 10 y Angular 17.
 
-[Sin publicar]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.3.0...develop
+[Sin publicar]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.4.0...develop
+[0.4.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.1.0-sprint2...v0.2.0
 [0.1.0-sprint2]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/releases/tag/v0.1.0-sprint2
