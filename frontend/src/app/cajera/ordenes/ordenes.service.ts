@@ -984,6 +984,11 @@ export class OrdenesService {
     );
   }
 
+  /** Vuelve a traer la orden de la API (p. ej. cuando otra pantalla movió su bitácora o sus piezas). */
+  refrescar(folio: string): void {
+    if (this.desdeApi() && this.ordenes().some((o) => o.folio === folio)) this.recargar(folio).subscribe();
+  }
+
   private reemplazar(api: OrdenApi): Orden {
     this.guardarExtras();
     const orden = ordenDeApi(api, this.extras.get(`#${api.folio}`));

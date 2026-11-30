@@ -46,6 +46,8 @@ export class PedirSolicitudComponent {
   protected readonly pago = signal<FormaPago>('efectivo');
   protected readonly recibe = signal(RECIBE[0]);
   protected readonly nota = signal('');
+  /** Error de la API al registrar el pedido. */
+  protected readonly errorServidor = signal<string | null>(null);
 
   protected readonly subtitulo = computed(() => `${this.solicitud().nombre} · para orden ${this.solicitud().orden}`);
 
@@ -74,9 +76,19 @@ export class PedirSolicitudComponent {
     const sobra = this.cantidadElegida() - s.cantidad;
     if (sobra > 0) lineas.push({ sku: s.sku, cantidad: sobra, costo: this.costoElegido() });
     const llega = desdeInput(this.llega());
-    const pedido = this.inventario.registrarPedido({ proveedor: this.proveedorElegido(), lineas, pago: this.pago(), llega, jefe: this.jefe, recibe: this.recibe(), nota: this.nota().trim() || undefined });
-    this.refacciones.pedida(s.id, pedido.folio, diaMes(llega), this.jefe);
-    const total = formatearDinero(this.cantidadElegida() * this.costoElegido());
-    this.registrado.emit(`${pedido.folio} registrado con ${this.proveedorElegido()} por ${total} · llega ${diaMes(llega)}${this.avisar() ? ` · se avisará a ${s.tecnico.split(' ')[0]}` : ''}`);
+    // Con la API la solicitud entra al pedido por su folio (queda "pedida"); el resto va como renglón aparte
+    const conApi = this.inventario.conApi();
+    const datos = { proveedor: this.proveedorElegido(), lineas: conApi ? lineas.slice(1) : lineas, pago: this.pago(), llega, jefe: this.jefe, recibe: this.recibe(), nota: this.nota().trim() || undefined };
+    this.errorServidor.set(null);
+    this.inventario.registrarPedido(datos, conApi ? [s.id] : []).subscribe((r) => {
+      if (!r.ok) {
+        this.errorServidor.set(r.mensaje);
+        return;
+      }
+      const pedido = r.valor;
+      this.refacciones.pedida(s.id, pedido.folio, diaMes(llega), this.jefe);
+      const total = formatearDinero(this.cantidadElegida() * this.costoElegido());
+      this.registrado.emit(`${pedido.folio} registrado con ${this.proveedorElegido()} por ${total} · llega ${diaMes(llega)}${this.avisar() ? ` · se avisará a ${s.tecnico.split(' ')[0]}` : ''}`);
+    });
   }
 }

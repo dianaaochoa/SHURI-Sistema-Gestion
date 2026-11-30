@@ -29,11 +29,13 @@ export class TallerReporteComponent {
 
   /** P2.11 · Calificaciones que dejan los clientes en el portal al recibir su equipo (del mes elegido). */
   protected readonly calificaciones = computed(() => {
-    const lista = Object.entries(this.portal.calificaciones())
+    // Con la API vienen de GET /reports/ratings (ya con cliente, equipo y técnico)
+    const api = this.estadisticas.calificacionesApi();
+    const lista = Object.entries(api ?? this.portal.calificaciones())
       .filter(([, c]) => this.en(c.fecha))
       .map(([folio, c]) => {
         const o = this.ordenes().find((x) => x.folio === folio);
-        return { folio, ...c, cliente: o?.cliente.nombre ?? '', equipo: o?.equipo ?? '', tecnico: o?.tecnico?.nombre ?? '' };
+        return { folio, ...c, cliente: o?.cliente.nombre ?? ('cliente' in c ? c.cliente : ''), equipo: o?.equipo ?? ('equipo' in c ? c.equipo : ''), tecnico: o?.tecnico?.nombre ?? ('tecnico' in c ? c.tecnico : '') };
       })
       .sort((a, b) => b.fecha.localeCompare(a.fecha));
     const promedio = lista.length ? lista.reduce((s, c) => s + c.estrellas, 0) / lista.length : 0;

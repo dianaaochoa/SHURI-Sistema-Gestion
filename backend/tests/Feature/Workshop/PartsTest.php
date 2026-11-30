@@ -200,9 +200,19 @@ class PartsTest extends TestCase
 
         $returnId = $this->as($this->technician, 'POST', "/api/v1/my/order-parts/{$part->id}/return", [
             'quantity' => 1, 'reason' => 'Solo hizo falta una', 'condition' => 'new',
-        ])->assertCreated()->json('data.id');
+        ])->assertCreated()->assertJsonPath('data.part_request_folio', $folio)->json('data.id');
 
-        $this->as($this->head, 'GET', '/api/v1/part-returns')->assertJsonPath('data.0.id', $returnId);
+        // El técnico ve la pieza con lo que ya devolvió pendiente de recibir
+        $this->as($this->technician, 'GET', '/api/v1/my/order-parts')
+            ->assertJsonPath('data.0.part_request_folio', $folio)
+            ->assertJsonPath('data.0.pending_return_quantity', 1);
+
+        $this->as($this->head, 'GET', '/api/v1/part-returns')
+            ->assertJsonPath('data.0.id', $returnId)
+            ->assertJsonPath('data.0.sku', $this->battery->sku)
+            ->assertJsonPath('data.0.part_request_folio', $folio);
+
+        $this->as($this->head, 'GET', '/api/v1/part-requests?per_page=500')->assertJsonPath('meta.per_page', 500);
 
         $this->as($this->head, 'POST', "/api/v1/part-returns/{$returnId}/receive", ['condition' => 'new'])
             ->assertOk()

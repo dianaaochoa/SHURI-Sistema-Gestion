@@ -31,9 +31,12 @@ class PurchaseResource extends JsonResource
             'due_date' => $this->due_date?->toDateString(),
             'is_overdue' => $this->payment_status !== 'paid' && $this->due_date?->isPast(),
             'notes' => $this->notes,
+            'received_by' => $this->whenLoaded('user', fn () => $this->user?->name),
+            'created_at' => $this->created_at?->toIso8601String(),
             'items' => $this->whenLoaded('purchaseItems', fn () => $this->purchaseItems->map(fn ($item) => [
                 'product_id' => $item->product_id,
                 'product' => $item->product?->name,
+                'sku' => $item->product?->sku,
                 'quantity' => $item->quantity,
                 'unit_cost' => (float) $item->unit_cost,
                 'subtotal' => round((float) $item->unit_cost * $item->quantity, 2),

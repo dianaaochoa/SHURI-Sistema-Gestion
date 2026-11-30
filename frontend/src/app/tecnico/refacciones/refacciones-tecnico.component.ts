@@ -41,6 +41,8 @@ export class RefaccionesTecnicoComponent {
   protected readonly nueva = signal(false);
   protected readonly devolviendo = signal<Solicitud | null>(null);
   protected readonly aviso = signal('');
+  /** Error de la API en la última acción. */
+  protected readonly errorServidor = signal<string | null>(null);
 
   /** Sus órdenes abiertas, para elegir en la nueva solicitud. */
   protected readonly misOrdenes = computed(() => asignadas(this.tecnico, this.ordenes()));
@@ -102,24 +104,42 @@ export class RefaccionesTecnicoComponent {
 
   protected accion(r: { s: Solicitud; accion: string }): void {
     if (r.accion === 'Cancelar') {
-      this.servicio.cancelar(r.s.id, this.nombre);
-      this.aviso.set(`${r.s.id} cancelada: ${r.s.nombre} ya no le aparece al jefe.`);
+      this.limpiar();
+      this.servicio.cancelar(r.s.id, this.nombre).subscribe((res) => {
+        if (!res.ok) this.errorServidor.set(res.mensaje);
+        else this.aviso.set(`${r.s.id} cancelada: ${r.s.nombre} ya no le aparece al jefe.`);
+      });
     } else if (r.accion === 'Devolver') this.devolviendo.set(r.s);
     else this.router.navigate(['/tecnico/banco-de-trabajo'], { queryParams: { folio: r.s.orden.replace('#', '') } });
   }
 
   protected crear(d: SolicitudNueva): void {
-    const s = this.servicio.solicitar({ orden: d.orden, tecnico: this.nombre, sku: d.producto.sku, nombre: d.producto.nombre, cantidad: d.cantidad, urgencia: d.urgencia, nota: d.nota || undefined });
-    this.nueva.set(false);
-    this.vista.set('todas');
-    this.aviso.set(`${s.id} enviada al jefe: ${s.nombre} ×${s.cantidad} para ${s.orden}.`);
+    this.limpiar();
+    this.servicio.solicitar({ orden: d.orden, tecnico: this.nombre, sku: d.producto.sku, nombre: d.producto.nombre, cantidad: d.cantidad, urgencia: d.urgencia, nota: d.nota || undefined }).subscribe((r) => {
+      this.nueva.set(false);
+      if (!r.ok) {
+        this.errorServidor.set(r.mensaje);
+        return;
+      }
+      const s = r.valor;
+      this.vista.set('todas');
+      this.aviso.set(`${s.id} enviada al jefe: ${s.nombre} ×${s.cantidad} para ${s.orden}.`);
+    });
   }
 
   protected devolver(p: { estado: EstadoPieza; nota: string }): void {
     const s = this.devolviendo()!;
     const motivo = p.nota.trim() || 'no se usó';
-    this.servicio.devolverPieza(s, p.estado, motivo);
-    this.devolviendo.set(null);
-    this.aviso.set(`${s.id} devuelta como “${COMO_REGRESA[p.estado]}”: el jefe confirma la recepción.`);
+    this.limpiar();
+    this.servicio.devolverPieza(s, p.estado, motivo).subscribe((r) => {
+      this.devolviendo.set(null);
+      if (!r.ok) this.errorServidor.set(r.mensaje);
+      else this.aviso.set(`${s.id} devuelta como “${COMO_REGRESA[p.estado]}”: el jefe confirma la recepción.`);
+    });
+  }
+
+  private limpiar(): void {
+    this.aviso.set('');
+    this.errorServidor.set(null);
   }
 }

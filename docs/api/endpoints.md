@@ -24,6 +24,7 @@ Referencia para conectar el frontend (Angular) con el backend (Laravel). Cada se
 18. [Compras a proveedores (AD5, J5, C7)](#18-compras-a-proveedores-ad5-j5-c7)
 19. [Resguardo y abandono (J9)](#19-resguardo-y-abandono-j9)
 20. [Facturación simulada (C3, AD6, P4.2)](#20-facturación-simulada-c3-ad6-p42)
+21. [Configuración, bitácora y reportes (AD1, AD8, AD9, J9, C9)](#21-configuración-bitácora-y-reportes-ad1-ad8-ad9-j9-c9)
 
 ---
 
@@ -927,7 +928,7 @@ C2 Cobrar el ticket y C6 Entregar equipos. Un solo endpoint para todo: si algo f
 - **Órdenes de taller:** se cobra su `balance.amount_due`, que ya incluye el almacenaje si pasaron los días de gracia. La orden queda pagada y pasa a **Entregado**; se calcula su garantía. Solo órdenes que esperan recolección y no están pagadas; una orden **en abandono** solo si `allow_delivery_when_abandoned` está en `1` ([sección 19](#19-resguardo-y-abandono-j9)).
 - **Garantías con costo extra:** `{ "type": "warranty", "folio": "GAR-2026-00001" }` cobra el `extra_cost` de una garantía terminada y la marca como **entregada** ([sección 16](#16-garantías-p3-c4-j4-t4)).
 - **Producto temporal (C2.7):** `{ "type": "custom", "description": "Funda genérica", "unit_price": 150, "quantity": 2, "discount_pct": 0 }`. Algo que no está en el catálogo: `unit_price` con IVA, queda como renglón `custom_item` y **no sale del inventario**.
-- **Pagos:** `cash`, `card` o `transfer`, y se pueden combinar. **Deben sumar exactamente el total.** En efectivo, `amount_received` calcula el cambio.
+- **Pagos:** `cash`, `card`, `transfer` o `credit_note` (con `credit_note_folio`, ver abajo), y se pueden combinar. **Deben sumar exactamente el total.** En efectivo, `amount_received` calcula el cambio.
 - **Un solo pago sin `amount`:** se cobra exactamente el total que calcula el servidor (así el descuento a toda la venta no falla por centavos). En un pago mixto cada parte lleva su monto (`422` en `payments.N.amount`).
 - **Descuento (RF-14):** si supera el máximo del usuario (`user.max_discount_pct`), hay que mandar `authorization` con el usuario y la **clave de autorización** de un superior. Sin ella responde `422` en `errors.authorization`.
 
@@ -965,9 +966,44 @@ Los precios incluyen IVA: `subtotal − discount + tax = total`.
 
 ### `GET /sales` · `GET /sales/{folio}`
 
-C3 Ventas y C11 reimprimir ticket. La cajera ve **sus** ventas; con `reports.view` se ven todas. Filtros: `?search=` (folio) · `?from=` · `?to=` · `?cash_shift_id=` · `?per_page=` (hasta 500). Cada venta trae sus renglones (`items`, con `type`: `product`, `service_order`, `additional_charge`, `custom_item`…) y sus pagos.
+C3 Ventas y C11 reimprimir ticket. La cajera ve **sus** ventas; con `reports.view` se ven todas. Filtros: `?search=` (folio) · `?from=` · `?to=` · `?cash_shift_id=` · `?per_page=` (hasta 500). Cada venta trae sus renglones (`items`, con su `id`, `type`: `product`, `service_order`, `additional_charge`, `custom_item`…, y `returned_quantity`), sus pagos (con `credit_note_folio` si se pagó con nota), sus devoluciones (`returns`) y, si se canceló, `cancelled_at` y `cancellation_reason`.
+
+`status`: `paid`, `cancelled`, `partially_returned` o `returned`.
 
 Para facturar una venta, ver la [sección 20](#20-facturación-simulada-c3-ad6-p42).
+
+### `POST /sales/{folio}/cancel` (`pos.cancel_sale`)
+
+C3 Cancelar: `{ "reason": "El cliente se arrepintió" }`. Lo vendido regresa al inventario y sus pagos dejan de contar en el corte (`v_shift_cash_summary`). Si se pagó con nota de crédito, la nota recupera su saldo.
+
+Solo se cancela una venta `paid` **del turno que sigue abierto**, sin factura y sin devoluciones. Una entrega de equipo no se cancela aquí. Si no, responde `422` en `status` (por ejemplo "El turno en que se cobró ya se cerró: registra una devolución.").
+
+### `POST /sales/{folio}/returns` (`pos.refund`)
+
+C3 Devolución de algunas o todas las piezas:
+
+```json
+{
+  "items": [ { "sale_item_id": 31, "quantity": 1 } ],
+  "reason": "No le quedó",
+  "refund_method": "cash",
+  "returns_to_inventory": true
+}
+```
+
+- Se regresa lo que el cliente pagó por esas piezas (con descuentos e IVA).
+- `refund_method`: `cash` (sale del turno abierto de quien devuelve; sin turno responde `422`), `card`, `transfer` o `credit_note`.
+- `credit_note` crea una **nota de crédito** (`NC-2026-00001`) a nombre del cliente, vigente `credit_note_valid_days` días (90).
+- `returns_to_inventory: false` para lo defectuoso: no regresa al stock.
+- Se acepta hasta `return_days` días después de la compra (7). No se devuelve más de lo que queda por devolver (`422` en `items.N.quantity`).
+
+**Respuesta `201`:** `{ "message": "…", "return": { "folio": "DEV-2026-00001", "total": 500, "credit_note_folio": null }, "data": { …venta actualizada… } }`.
+
+### `GET /credit-notes?customer_id=&folio=` (`pos.sell`)
+
+Notas de crédito vigentes y con saldo, para cobrar con ellas: `{ "data": [ { "folio": "NC-2026-00001", "customer": { "id": 8, "name": "Ana López" }, "sale_folio": "V-2026-00012", "amount": 1000, "balance": 1000, "valid_until": "2027-02-21", "created_at": "…" } ] }`.
+
+Para usarla en `POST /sales`: `{ "method": "credit_note", "credit_note_folio": "NC-2026-00001", "amount": 1000 }`. Errores `422` en `payments`: la nota no existe o ya se usó, venció, es de otro cliente o no le alcanza el saldo.
 
 ---
 
@@ -1347,16 +1383,16 @@ Si no está en el catálogo, se describe (el jefe elige la pieza al entregarla):
 
 `status`: `pending`, `delivered`, `rejected`, `cancelled` u `ordered` (pedida al proveedor). Cuando la pieza llega del proveedor, la solicitud vuelve a `pending` para que el jefe la entregue ([sección 18](#18-compras-a-proveedores-ad5-j5-c7)).
 
-#### `GET /my/part-requests?status=` · `POST /my/part-requests/{folio}/cancel`
+#### `GET /my/part-requests?status=&per_page=` · `POST /my/part-requests/{folio}/cancel`
 
-T5 Mis solicitudes. Solo se pueden cancelar las que siguen `pending`.
+T5 Mis solicitudes, las más recientes primero (`per_page` hasta 500, por defecto 30). Solo se pueden cancelar las que siguen `pending`.
 
 #### `GET /my/order-parts` · `POST /my/order-parts/{id}/return`
 
-Piezas que le entregaron y aún no devuelve:
+Piezas que le entregaron y aún no devuelve. `part_request_folio` liga la pieza con su solicitud; `pending_return_quantity` es lo que ya devolvió y el jefe todavía no recibe:
 
 ```json
-{ "data": [ { "id": 3, "service_order_folio": "OS-2026-00001", "product": { "id": 12, "sku": "BAT-IP11", "name": "Batería iPhone 11" }, "quantity": 2, "returned_quantity": 0, "unit_price": 550, "subtotal": 1100, "delivered_at": "…" } ] }
+{ "data": [ { "id": 3, "service_order_folio": "OS-2026-00001", "part_request_folio": "SR-2026-00001", "product": { "id": 12, "sku": "BAT-IP11", "name": "Batería iPhone 11" }, "quantity": 2, "returned_quantity": 0, "pending_return_quantity": 1, "unit_price": 550, "subtotal": 1100, "delivered_at": "…" } ] }
 ```
 
 Devolver lo que no usó (`condition` opcional: `new`, `open` o `damaged`):
@@ -1371,9 +1407,9 @@ Devolver lo que no usó (`condition` opcional: `new`, `open` o `damaged`):
 
 ### Jefe
 
-#### `GET /part-requests?status=pending`
+#### `GET /part-requests?status=pending&per_page=`
 
-J5 Solicitudes, **urgentes primero**. Mismo formato que arriba; `product.can_deliver` dice si hay existencias suficientes.
+J5 Solicitudes, **urgentes primero** (`per_page` hasta 500, por defecto 30). Mismo formato que arriba; `product.can_deliver` dice si hay existencias suficientes.
 
 #### `POST /part-requests/{folio}/deliver`
 
@@ -1387,7 +1423,7 @@ Entregar la pieza. Si el técnico solo la describió, mandar la del catálogo: `
 
 #### `GET /part-returns?status=pending` · `POST /part-returns/{id}/receive`
 
-Devoluciones por recibir y recibirlas:
+Devoluciones (`status`: `pending` por defecto, `received` o `rejected`) y recibirlas. Cada renglón trae `order_part_id`, `part_request_folio`, `product`, `sku`, `service_order_folio`, `technician`, `condition`, `reason` y, ya recibida, `received_by` y `received_at`.
 
 ```json
 { "condition": "new", "returns_to_stock": true }
@@ -1646,6 +1682,7 @@ El nombre es único. En `PUT` todos los campos son opcionales. `{ "is_active": f
   "status_name": "Enviado",
   "supplier": { "id": 1, "name": "Refacciones del Norte" },
   "supplier_folio": "RN-778",
+  "requested_by": "Jorge López",
   "expected_date": "2026-11-15",
   "payment_terms": "cash_on_delivery",
   "receive_at": "counter",
@@ -1653,7 +1690,7 @@ El nombre es único. En `PUT` todos los campos son opcionales. `{ "is_active": f
   "estimated_total": 1320,
   "notes": null,
   "items": [
-    { "id": 5, "product_id": 18, "description": "Pantalla Samsung A52", "quantity": 2, "received_quantity": 1, "pending_quantity": 1, "unit_cost": 600, "part_request_id": 3, "service_order_id": 1 }
+    { "id": 5, "product_id": 18, "sku": "PAN-A52", "description": "Pantalla Samsung A52", "quantity": 2, "received_quantity": 1, "pending_quantity": 1, "unit_cost": 600, "part_request_id": 3, "part_request_folio": "SR-2026-00003", "service_order_id": 1, "service_order_folio": "OS-2026-00001" }
   ],
   "created_at": "…"
 }
@@ -1661,9 +1698,9 @@ El nombre es único. En `PUT` todos los campos son opcionales. `{ "is_active": f
 
 `status`: `draft`, `sent`, `partially_received`, `received` o `cancelled`.
 
-#### `GET /purchase-orders?status=` · `GET /purchase-orders/{folio}`
+#### `GET /purchase-orders?status=&per_page=` · `GET /purchase-orders/{folio}`
 
-Lista paginada (30) y detalle.
+Lista paginada (30 por defecto, `per_page` hasta 500) y detalle.
 
 #### `POST /purchase-orders` (`purchasing.orders`)
 
@@ -1712,6 +1749,7 @@ Llegó la mercancía. Puede ser **parcial**.
 - `item_id` es el `id` del renglón del pedido. No se puede recibir más de `pending_quantity`.
 - Si el renglón solo tenía descripción, hay que mandar `product_id` del catálogo para que entre al stock.
 - Si `unit_cost` cambia, se actualiza el costo del producto y queda en el historial de precios (AD4).
+- `pay_cash: true` (C7.6): caja le paga al repartidor en efectivo al recibir. El pago sale del turno abierto de quien recibe; sin turno responde `422` en `method` y **no se guarda nada**.
 
 **Respuesta `201`:**
 
@@ -1743,16 +1781,18 @@ Llegó la mercancía. Puede ser **parcial**.
   "due_date": "2026-11-30",
   "is_overdue": false,
   "notes": null,
-  "items": [ { "product_id": 18, "product": "Pantalla Samsung A52", "quantity": 2, "unit_cost": 600, "subtotal": 1200 } ],
+  "received_by": "Ana Martínez",
+  "created_at": "…",
+  "items": [ { "product_id": 18, "product": "Pantalla Samsung A52", "sku": "PAN-A52", "quantity": 2, "unit_cost": 600, "subtotal": 1200 } ],
   "payments": [ { "method": "transfer", "amount": 400, "reference": "SPEI 123", "created_at": "…" } ]
 }
 ```
 
-`payment_status`: `pending`, `partial` o `paid`. `items` y `payments` solo vienen en el detalle.
+`payment_status`: `pending`, `partial` o `paid`. `payments` solo viene en el detalle.
 
-#### `GET /purchases?payment_status=pending&supplier_id=` · `GET /purchases/{folio}`
+#### `GET /purchases?payment_status=pending&supplier_id=&per_page=` · `GET /purchases/{folio}`
 
-Permisos `suppliers.manage` o `inventory.stock_in`. La lista está paginada (30), ordenada por fecha de vencimiento.
+Permisos `suppliers.manage` o `inventory.stock_in`. La lista está paginada (30 por defecto, `per_page` hasta 500), ordenada por fecha de vencimiento, y trae `items`.
 
 #### `POST /purchases` (`inventory.stock_in`)
 
@@ -1770,7 +1810,7 @@ C7 Entrada de mercancía con factura, **sin pedido** previo:
 }
 ```
 
-Sin `unit_cost` se usa el costo actual del producto. **Respuesta `201`:** la compra.
+Sin `unit_cost` se usa el costo actual del producto. Acepta `pay_cash: true` igual que al recibir un pedido. **Respuesta `201`:** la compra.
 
 #### `POST /purchases/{folio}/payments` (`suppliers.manage`)
 
@@ -1950,9 +1990,9 @@ Requisito: RF-16. **La facturación es simulada**: el XML tiene la estructura de
 
 Para llenar los selects: `{ "data": { "tax_regimes": [ { "code": "612", "name": "…", "individual": true, "company": false } ], "cfdi_uses": [ { "code": "G03", "name": "Gastos en general" } ], "cancellation_reasons": [ { "code": "02", "name": "…" } ] } }`. Con `individual` y `company` se filtran los regímenes según el RFC (13 o 12 caracteres).
 
-#### `GET /invoices?status=&type=&search=`
+#### `GET /invoices?status=&type=&search=&per_page=`
 
-AD6 Lista paginada (30). `search` busca por RFC, razón social o UUID.
+AD6 Lista paginada (30 por defecto, `per_page` hasta 500). `search` busca por RFC, razón social o UUID. Cada factura trae sus `sales` y, si se sustituyó, `replaced_by`.
 
 ```json
 { "stamps_remaining": 487, "is_simulated": true, "data": [ …facturas… ], "meta": { "current_page": 1, "last_page": 1, "total": 13 } }
@@ -2042,3 +2082,78 @@ Solo sus propias compras y sus propios datos fiscales. Si la autofacturación es
 #### `GET /portal/invoices/{id}/xml`
 
 Descargar el XML de una de mis facturas.
+
+---
+
+## 21. Configuración, bitácora y reportes (AD1, AD8, AD9, J9, C9)
+
+### Configuración
+
+#### `GET /settings` (todo el personal)
+
+Las pantallas la leen al entrar (tickets, reglas del taller, horario del chat, formas de pago):
+
+```json
+{
+  "data": {
+    "quote_valid_days": { "value": 7, "type": "integer", "group": "workshop", "description": "Días de vigencia de un presupuesto" },
+    "receipt_clauses": { "value": [ { "title": "Diagnóstico", "text": "La revisión cuesta {revision}…" } ], "type": "json", "group": "documents", "description": "…" }
+  },
+  "labor_levels": [ { "id": 1, "name": "Adicional", "typical_time": "Hasta 30 min", "examples": "…", "price": "150.00", "is_inspection": false, "sort_order": 1 } ],
+  "cash_registers": [ { "id": 1, "name": "Caja 01", "location": "Mostrador principal", "default_opening_amount": "1000.00", "shifts": "Matutino · Vespertino", "terminal": null, "is_active": true } ],
+  "message_templates": [ { "code": "ready_for_pickup", "name": "Listo para recoger", "sent_when": "…", "via_portal": true, "via_email": true, "is_active": true, "email_subject": "…", "body": "…" } ],
+  "quick_replies": [ { "id": 1, "title": "Qué traer", "body": "…" } ]
+}
+```
+
+Cada clave trae su valor ya tipado (`integer`, `decimal`, `boolean`, `json` o `text`). Claves nuevas de este módulo: `return_days`, `credit_note_valid_days`, `chat_opens_hour`, `chat_closes_hour`, `after_abandonment` (`custody`, `charge` o `notify`) y `receipt_clauses`.
+
+#### `PUT /settings` (`settings.edit`, o `orders.quote` solo para el grupo `workshop`)
+
+```json
+{ "values": { "quote_valid_days": 10, "receipt_footer": "Cambios en 15 días" } }
+```
+
+Solo se guardan las claves que cambian; cada cambio queda en la bitácora con el valor anterior y el nuevo. Errores `422` en `values.{clave}`: la clave no existe, el valor no es del tipo correcto, o "Solo el administrador puede cambiar esta configuración." (el jefe con una clave fuera del taller).
+
+#### `PUT /labor-levels` (`settings.edit` u `orders.quote`)
+
+J9 Tabulador completo, en orden: `{ "levels": [ { "id": 2, "name": "Bajo", "typical_time": "Hasta 1 h", "examples": "…", "price": 320, "is_inspection": false }, { "name": "Experto", "price": 1200 } ] }`. Los niveles que no vengan se desactivan; sin `id` se crea uno nuevo. El precio del nivel de revisión (`is_inspection`) actualiza `inspection_fee`.
+
+#### `PUT /cash-registers/{id}` · `PUT /message-templates/{código}` (`settings.edit`)
+
+AD9.2 caja: `name`, `location`, `default_opening_amount`, `shifts`, `terminal`, `is_active`. AD9.6 mensaje automático: `via_portal`, `via_email`, `is_active`, `email_subject`, `body`.
+
+#### `PUT /quick-replies` (`settings.edit` o `chat.reply`)
+
+J11.2 la lista completa: `{ "replies": [ { "id": 1, "title": "Qué traer", "body": "…" } ] }`. Las que no vengan se desactivan.
+
+### Bitácora
+
+#### `GET /audit-logs?module=&action=&user_id=&from=&to=&search=&per_page=` (`audit.view`)
+
+AD8 Las acciones del personal, de la más reciente a la más antigua (`per_page` hasta 500, por defecto 50). Solo lectura: los triggers de la BD no dejan editar ni borrar registros.
+
+```json
+{ "data": [ { "id": 40, "module": "settings", "action": "setting_updated", "description": "Cambió receipt_footer", "user": { "id": 1, "name": "Brisa Luna", "username": "brisa" }, "table_name": "settings", "record_id": null, "old_values": { "receipt_footer": "…" }, "new_values": { "receipt_footer": "…" }, "ip": "127.0.0.1", "created_at": "…" } ], "meta": { "current_page": 1, "last_page": 1, "per_page": 50, "total": 1 } }
+```
+
+Módulos: `pos`, `cash`, `workshop`, `purchasing`, `inventory`, `invoicing`, `users`, `customers`, `settings`, `auth`.
+
+### Reportes (`reports.view`)
+
+#### `GET /reports/daily-revenue?from=&to=`
+
+C9, AD1, AD2 Ingresos por día desde la vista `v_daily_revenue`, separados en mostrador y reparaciones (cobros de entregas y costos extra de garantía). Sin fechas: desde el 1 de enero del año pasado hasta hoy.
+
+```json
+{ "from": "2025-01-01", "to": "2026-11-24", "data": [ { "date": "2026-11-24", "counter_sales": 1, "counter_total": 600, "repairs_count": 1, "repairs_total": 300, "total": 900 } ] }
+```
+
+#### `GET /reports/technicians`
+
+Vista `v_technician_performance`: por técnico, `delivered_orders`, `revenue`, `avg_repair_hours` y `avg_rating`.
+
+#### `GET /reports/ratings?from=&to=`
+
+P2.11 Calificaciones que dejaron los clientes en el portal: `{ "average": 4.5, "data": [ { "folio": "OS-2026-00001", "stars": 5, "tags": ["Rápido"], "comment": "…", "rated_at": "…", "customer": "Ana López", "device": "Samsung A54", "technician": "Carlos Ruiz" } ] }`.

@@ -19,6 +19,8 @@ export class CancelarFacturaComponent {
 
   protected readonly motivos = Object.entries(MOTIVOS_CANCELACION) as [MotivoCancelacion, { texto: string; detalle: string }][];
   protected readonly motivo = signal<MotivoCancelacion>('01');
+  /** Error de la API al cancelar. */
+  protected readonly errorServidor = signal<string | null>(null);
 
   protected readonly id = computed(() => serieFolio(this.factura()));
   protected readonly subtitulo = computed(() => {
@@ -29,8 +31,15 @@ export class CancelarFacturaComponent {
 
   protected confirmar(): void {
     const id = this.id();
-    const sustituta = this.servicio.cancelar(id, this.motivo());
-    this.cancelada.emit(`Factura ${id} cancelada (motivo ${this.motivo()})${sustituta ? `; la sustituye ${sustituta}` : ''}.`);
+    const motivo = this.motivo();
+    this.errorServidor.set(null);
+    this.servicio.cancelarFactura(id, motivo).subscribe((r) => {
+      if (!r.ok) {
+        this.errorServidor.set(`No se canceló: ${r.mensaje}`);
+        return;
+      }
+      this.cancelada.emit(`Factura ${id} cancelada (motivo ${motivo})${r.valor ? `; la sustituye ${r.valor}` : ''}.`);
+    });
   }
 
   @HostListener('document:keydown.escape')

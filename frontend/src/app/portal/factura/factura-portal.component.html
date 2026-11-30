@@ -25,7 +25,7 @@
       <p class="sub">Usa el folio y el total de tu ticket o de tu orden. Puedes facturar dentro del mismo mes de la compra.</p>
     </div>
 
-    @if (!disponible) {
+    @if (!disponible()) {
       <p class="aviso aviso--advertencia" role="status"><span class="icono" style="--icono: url(assets/cajera/alert.svg)"></span>La autofactura no está disponible por ahora. Pide tu factura en caja con tu ticket.</p>
     }
 
@@ -97,7 +97,10 @@
         <span>Acepto el <button type="button" class="texto-enlace" (click)="$event.preventDefault(); privacidad.set(true)">aviso de privacidad</button> de SHURI</span>
       </label>
       @if (intentado() && errores()['acepto']) { <span class="campo__error">{{ errores()['acepto'] }}</span> }
-      <button type="submit" class="boton boton--primario boton--bloque" [disabled]="!disponible"><span class="icono" style="--icono: url(assets/menu/receipt.svg)"></span>Generar factura</button>
+      @if (errorServidor(); as mensaje) {
+        <p class="aviso aviso--error" role="alert">No se generó: {{ mensaje }}</p>
+      }
+      <button type="submit" class="boton boton--primario boton--bloque" [disabled]="!disponible() || generando()"><span class="icono" style="--icono: url(assets/menu/receipt.svg)"></span>Generar factura</button>
     </form>
   }
 </main>
