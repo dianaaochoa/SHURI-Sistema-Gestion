@@ -127,4 +127,59 @@ class ConfigurationTest extends TestCase
 
         $this->as($this->head, 'PUT', '/api/v1/message-templates/ready_for_pickup', ['via_email' => true])->assertForbidden();
     }
+
+    public function test_admin_adds_a_cash_register_and_cashiers_can_open_it(): void
+    {
+        $id = $this->as($this->admin, 'POST', '/api/v1/cash-registers', [
+            'name' => 'Caja 02', 'location' => 'Mostrador de accesorios', 'default_opening_amount' => 800,
+            'shifts' => 'Matutino · Vespertino', 'terminal' => null,
+        ])->assertCreated()
+            ->assertJsonPath('data.name', 'Caja 02')
+            ->assertJsonPath('data.is_active', true)
+            ->json('data.id');
+
+        $this->assertDatabaseHas('audit_logs', ['module' => 'settings', 'action' => 'cash_register_created', 'record_id' => $id]);
+
+        // Aparece para abrir turno y la cajera la abre
+        $cashier = User::factory()->cashier()->create();
+        $this->as($cashier, 'GET', '/api/v1/cash-registers')->assertOk()->assertJsonFragment(['name' => 'Caja 02']);
+        $this->as($cashier, 'POST', '/api/v1/cash-shifts', ['cash_register_id' => $id, 'shift' => 'morning', 'opening_amount' => 800])->assertCreated();
+    }
+
+    public function test_a_cash_register_name_cannot_repeat_and_only_the_admin_adds_them(): void
+    {
+        $this->as($this->admin, 'POST', '/api/v1/cash-registers', ['name' => 'Caja 01', 'default_opening_amount' => 500])
+            ->assertUnprocessable()->assertJsonValidationErrors(['name']);
+
+        $this->as($this->admin, 'POST', '/api/v1/cash-registers', ['default_opening_amount' => -1])
+            ->assertUnprocessable()->assertJsonValidationErrors(['name', 'default_opening_amount']);
+
+        $this->as(User::factory()->cashier()->create(), 'POST', '/api/v1/cash-registers', ['name' => 'Caja 09', 'default_opening_amount' => 500])
+            ->assertForbidden();
+    }
+
+    public function test_a_register_with_an_open_shift_cannot_be_deactivated(): void
+    {
+        $cashier = User::factory()->cashier()->create(['name' => 'Sofía Cajera']);
+        $this->as($cashier, 'POST', '/api/v1/cash-shifts', ['cash_register_id' => 1, 'shift' => 'morning', 'opening_amount' => 1000])->assertCreated();
+
+        $this->as($this->admin, 'PUT', '/api/v1/cash-registers/1', ['is_active' => false])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['is_active' => 'La Caja 01 tiene un turno abierto por Sofía Cajera. Debe hacer su corte antes de desactivarla.']);
+    }
+
+    public function test_a_deactivated_register_is_hidden_and_cannot_be_opened(): void
+    {
+        $this->as($this->admin, 'PUT', '/api/v1/cash-registers/1', ['is_active' => false])
+            ->assertOk()->assertJsonPath('data.is_active', false);
+
+        $cashier = User::factory()->cashier()->create();
+        $this->as($cashier, 'GET', '/api/v1/cash-registers')->assertOk()->assertJsonMissing(['name' => 'Caja 01']);
+        $this->as($cashier, 'POST', '/api/v1/cash-shifts', ['cash_register_id' => 1, 'shift' => 'morning', 'opening_amount' => 1000])
+            ->assertUnprocessable()->assertJsonValidationErrors(['cash_register_id']);
+
+        // Sigue en la configuración del administrador para volver a activarla
+        $this->as($this->admin, 'GET', '/api/v1/settings')->assertJsonPath('cash_registers.0.is_active', false);
+        $this->as($this->admin, 'PUT', '/api/v1/cash-registers/1', ['is_active' => true])->assertOk()->assertJsonPath('data.is_active', true);
+    }
 }

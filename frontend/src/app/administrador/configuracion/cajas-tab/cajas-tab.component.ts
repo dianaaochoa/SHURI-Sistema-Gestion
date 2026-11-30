@@ -3,13 +3,13 @@ import { CajaService } from '../../../cajera/caja.service';
 import { formatearDinero } from '../../../compartido/formato';
 import { BANCOS, CajaConfig, ConfiguracionService } from '../../configuracion.service';
 
-/** AD9.2 · Cajas, formas de pago y datos para transferencias. */
+/** AD9.2 · Cajas (alta, edición y desactivación), formas de pago y datos para transferencias. */
 @Component({
   selector: 'app-cajas-tab',
   standalone: true,
   templateUrl: './cajas-tab.component.html',
   styleUrls: ['../configuracion.css'],
-  styles: ['.agregar { align-self: flex-start; } .clabe { font-family: monospace; letter-spacing: 1px; } .comision { width: 90px; }'],
+  styles: ['.agregar { align-self: flex-start; } .clabe { font-family: monospace; letter-spacing: 1px; } .comision { width: 90px; } .acciones { display: flex; gap: 12px; white-space: nowrap; } .inactiva td { opacity: .6; }'],
 })
 export class CajasTabComponent {
   protected readonly s = inject(ConfiguracionService);
@@ -22,26 +22,51 @@ export class CajasTabComponent {
   /** La CLABE se ve tapada hasta que se escribe otra. */
   protected readonly cambiandoClabe = signal(false);
 
-  protected readonly filas = computed(() =>
-    this.c().cajas.map((k, i) => {
-      const t = this.caja.turnoDeCaja();
-      const abierta = !!t && t.caja === k.nombre;
-      return { k, i, fondo: formatearDinero(k.fondo), estado: abierta ? { texto: `Abierta · ${t!.turno.toLowerCase()}${t!.cajera ? ` · ${t!.cajera}` : ''}`, tono: 'exito' } : { texto: 'Cerrada', tono: 'neutro' } };
-    }),
-  );
+  protected readonly filas = computed(() => {
+    const ocupacion = this.caja.ocupacion();
+    const mio = this.caja.turnoDeCaja();
+    return this.c().cajas.map((k, i) => {
+      // Con la API: el turno abierto de cada caja (de cualquier cajera); sin API: solo el mío
+      const abierto = k.id ? ocupacion.find((r) => r.id === k.id)?.abierto : mio && mio.caja === k.nombre ? mio : null;
+      const estado = !k.activa
+        ? { texto: 'Desactivada', tono: 'neutro' }
+        : !k.id
+          ? { texto: 'Nueva · se crea al guardar', tono: 'info' }
+          : abierto
+            ? { texto: `Abierta · ${abierto.turno.toLowerCase()}${abierto.cajera ? ` · ${abierto.cajera}` : ''}`, tono: 'exito' }
+            : { texto: 'Cerrada', tono: 'neutro' };
+      return { k, i, fondo: formatearDinero(k.fondo), estado, ocupada: !!abierto };
+    });
+  });
 
   protected readonly clabeTapada = computed(() => `•••• •••• •••• ${this.c().transferencia.clabe.slice(-4)}`);
   protected readonly clabeValida = computed(() => /^\d{18}$/.test(this.c().transferencia.clabe));
 
-  protected cambiarCaja(i: number, campo: keyof CajaConfig, valor: string): void {
-    const cajas = this.c().cajas.map((k, j) => (j === i ? { ...k, [campo]: campo === 'fondo' ? Math.max(0, Number(valor) || 0) : valor } : k));
+  protected cambiarCaja<K extends keyof CajaConfig>(i: number, campo: K, valor: CajaConfig[K] | string): void {
+    const limpio = campo === 'fondo' ? Math.max(0, Number(valor) || 0) : valor;
+    const cajas = this.c().cajas.map((k, j) => (j === i ? { ...k, [campo]: limpio } : k));
     this.s.cambiar('cajas', cajas);
   }
 
   protected agregarCaja(): void {
-    const n = this.c().cajas.length + 1;
-    this.s.cambiar('cajas', [...this.c().cajas, { nombre: `Caja ${String(n).padStart(2, '0')}`, ubicacion: '', fondo: 1000, turnos: 'Matutino · Vespertino', terminal: '' }]);
-    this.editando.set(n - 1);
+    // Siguiente número libre: "Caja 02", "Caja 03"… sin chocar con una existente
+    const usados = new Set(this.c().cajas.map((k) => k.nombre.trim().toLowerCase()));
+    let n = this.c().cajas.length + 1;
+    while (usados.has(`caja ${String(n).padStart(2, '0')}`)) n++;
+    const fondo = this.c().cajas[0]?.fondo ?? 1000;
+    this.s.cambiar('cajas', [...this.c().cajas, { nombre: `Caja ${String(n).padStart(2, '0')}`, ubicacion: '', fondo, turnos: 'Matutino · Vespertino', terminal: '', activa: true }]);
+    this.editando.set(this.c().cajas.length - 1);
+  }
+
+  /** Una caja nueva que aún no se guarda se quita; una guardada se desactiva (conserva sus cortes). */
+  protected quitarOActivar(i: number): void {
+    const k = this.c().cajas[i];
+    if (!k.id) {
+      this.s.cambiar('cajas', this.c().cajas.filter((_, j) => j !== i));
+      this.editando.set(null);
+      return;
+    }
+    this.cambiarCaja(i, 'activa', !k.activa);
   }
 
   protected escribirClabe(valor: string): void {

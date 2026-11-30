@@ -21,6 +21,8 @@ export interface CajaConfig {
   fondo: number;
   turnos: string;
   terminal: string;
+  /** Una caja desactivada no aparece para abrir turno; se conserva por sus cortes e historial. */
+  activa: boolean;
 }
 
 export interface MensajeAuto {
@@ -63,7 +65,7 @@ export const VARIABLES_MENSAJE = ['{cliente}', '{equipo}', '{folio}', '{negocio}
 const DEMO: Configuracion = {
   negocio: { nombre: 'SHURI · Reparaciones y Ventas', razonSocial: 'SHURI Reparaciones y Ventas S.A. de C.V.', direccion: 'Av. Juárez 128, Col. Centro, C.P. 06000, Ciudad de México', telefono: '55 1234 0000', rfc: 'SRV250101AB1' },
   ticket: { ...AJUSTES_TICKET },
-  cajas: [{ nombre: 'Caja 01', ubicacion: 'Mostrador principal', fondo: 1000, turnos: 'Matutino · Vespertino', terminal: 'Terminal BBVA ••4821' }],
+  cajas: [{ nombre: 'Caja 01', ubicacion: 'Mostrador principal', fondo: 1000, turnos: 'Matutino · Vespertino', terminal: 'Terminal BBVA ••4821', activa: true }],
   pagos: { tarjeta: true, comisionTarjeta: 3.5, transferencia: true, mixto: true },
   transferencia: { banco: 'BBVA', clabe: '012180001234564821', titular: 'SHURI Reparaciones y Ventas S.A. de C.V.' },
   clausulas: CLAUSULAS_RECEPCION.map((c) => ({ ...c })),
@@ -139,6 +141,9 @@ export class ConfiguracionService {
     const c = this.borrador();
     const e: { pestana: string; texto: string }[] = [];
     if (!/^\d{18}$/.test(c.transferencia.clabe)) e.push({ pestana: 'cajas', texto: 'la CLABE debe tener 18 dígitos' });
+    const nombresCaja = c.cajas.map((k) => k.nombre.trim().toLowerCase());
+    if (nombresCaja.some((n) => !n)) e.push({ pestana: 'cajas', texto: 'hay una caja sin nombre' });
+    else if (new Set(nombresCaja).size !== nombresCaja.length) e.push({ pestana: 'cajas', texto: 'dos cajas tienen el mismo nombre' });
     if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(c.fiscal.rfc)) e.push({ pestana: 'facturacion', texto: 'el RFC del emisor no es válido' });
     if (!c.fiscal.razonSocial.trim() || !/^\d{5}$/.test(c.fiscal.cp) || !/^[A-Z]{1,4}$/.test(c.fiscal.serie)) e.push({ pestana: 'facturacion', texto: 'revisa razón social, C.P. y serie' });
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.correo.correoRemitente) || !c.correo.servidor.trim() || !c.correo.usuario.trim() || !c.correo.remitente.trim()) e.push({ pestana: 'correo', texto: 'faltan datos de la cuenta de envío' });
@@ -185,9 +190,15 @@ export class ConfiguracionService {
     const valores = soloCambios(valoresDeConfiguracion(antes), valoresDeConfiguracion(c));
     if (Object.keys(valores).length) peticiones.push(this.http.put(`${this.api}/settings`, { values: valores }));
     for (const caja of c.cajas) {
+      const datos = { name: caja.nombre.trim(), location: caja.ubicacion || null, default_opening_amount: caja.fondo, shifts: caja.turnos || null, terminal: caja.terminal || null };
+      // Caja nueva (sin id): se da de alta; al recargar la configuración llega con su id
+      if (!caja.id) {
+        peticiones.push(this.http.post(`${this.api}/cash-registers`, datos));
+        continue;
+      }
       const previa = antes.cajas.find((x) => x.id === caja.id);
-      if (caja.id && JSON.stringify(previa) !== JSON.stringify(caja))
-        peticiones.push(this.http.put(`${this.api}/cash-registers/${caja.id}`, { name: caja.nombre, location: caja.ubicacion || null, default_opening_amount: caja.fondo, shifts: caja.turnos || null, terminal: caja.terminal || null }));
+      if (JSON.stringify(previa) !== JSON.stringify(caja))
+        peticiones.push(this.http.put(`${this.api}/cash-registers/${caja.id}`, { ...datos, is_active: caja.activa }));
     }
     for (const m of c.mensajes) {
       const previo = antes.mensajes.find((x) => x.id === m.id);

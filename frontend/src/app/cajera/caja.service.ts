@@ -130,6 +130,8 @@ export class CajaService {
 
   /** Cajas activas con su turno abierto (de quien sea). */
   private readonly registros = signal<CajaApi[]>([]);
+  /** Cajas activas con su turno abierto (si lo tienen): Configuración › Cajas muestra quién la tiene. */
+  readonly ocupacion = this.registros.asReadonly();
   /** Mi turno abierto, con su resumen y movimientos. */
   private readonly mio = signal<TurnoApi | null>(null);
   /** Fondo que cambió el administrador en Configuración › Cajas (AD9.2) mientras no se guarde en la API. */
