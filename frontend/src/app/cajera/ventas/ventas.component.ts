@@ -281,15 +281,26 @@ export class VentasComponent {
   confirmarCancelacion(): void {
     const venta = this.seleccionada();
     if (!venta) return;
-    this.historial.cancelar(venta.folio);
-    this.aviso.set(`Venta ${venta.folio} cancelada · regresa ${formatearDinero(venta.total)} al cliente`);
-    this.modal.set(null);
+    this.historial.cancelarVenta(venta.folio, 'Cancelada en caja a petición del cliente').subscribe((r) => {
+      this.modal.set(null);
+      this.aviso.set(r.ok ? `Venta ${venta.folio} cancelada · regresa ${formatearDinero(venta.total)} al cliente` : `No se canceló ${venta.folio}: ${r.mensaje}`);
+    });
   }
 
   confirmarDevolucion(devolucion: Devolucion): void {
     const venta = this.seleccionada();
     if (!venta) return;
-    this.historial.devolver(venta.folio, devolucion);
+    this.historial.registrarDevolucion(venta.folio, devolucion).subscribe((r) => {
+      if (!r.ok) {
+        this.modal.set(null);
+        this.aviso.set(`No se registró la devolución de ${venta.folio}: ${r.mensaje}`);
+        return;
+      }
+      this.terminarDevolucion(venta, devolucion);
+    });
+  }
+
+  private terminarDevolucion(venta: VentaRegistrada, devolucion: Devolucion): void {
     const impreso = this.documentos.devolucion(venta.folio);
     // “Cambio por otro”: la devolución deja una nota y se sigue en Punto de venta con lo que se lleva.
     if (devolucion.forma === 'cambio') {

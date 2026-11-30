@@ -1,11 +1,12 @@
 <?php
 
-namespace Database\Seeders;
+namespace Database\Seeders\Pruebas;
 
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\Inventory\InventoryService;
+use Database\Seeders\CategorySeeder;
 use Illuminate\Database\Seeder;
 
 /**
@@ -13,7 +14,7 @@ use Illuminate\Database\Seeder;
  * Solo agrega: crea las categorías que falten y los productos cuyo SKU no exista
  * (correrlo dos veces no duplica nada). No borra usuarios ni órdenes.
  *
- * php artisan db:seed --class=ProductosPruebaSeeder
+ * php artisan db:seed --class="Database\Seeders\Pruebas\ProductosPruebaSeeder"
  */
 class ProductosPruebaSeeder extends Seeder
 {

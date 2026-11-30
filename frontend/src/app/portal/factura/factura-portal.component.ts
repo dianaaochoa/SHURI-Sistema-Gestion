@@ -10,6 +10,7 @@ import { HistorialVentasService } from '../../cajera/ventas/historial-ventas.ser
 import { formatearDinero } from '../../compartido/formato';
 import { InformacionModalComponent } from '../compartido/informacion-modal.component';
 import { PortalService } from '../portal.service';
+import { FacturaPortalService } from './factura-portal.service';
 
 const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
 
@@ -36,10 +37,16 @@ export class FacturaPortalComponent {
   private readonly ordenes = inject(OrdenesService);
   private readonly facturacion = inject(FacturacionService);
   private readonly clientes = inject(ClientesService);
+  /** Con sesión del portal la autofactura va contra la API (sus compras pagadas sin factura). */
+  private readonly autofactura = inject(FacturaPortalService);
+  private readonly conApi = !!this.portal.sesion();
 
   protected readonly regimenes = REGIMENES_FISCALES;
   protected readonly usos = USOS_CFDI;
-  protected readonly disponible = EMISOR_FISCAL.autofactura;
+  protected readonly disponible = computed(() => (this.conApi ? this.autofactura.habilitada() : EMISOR_FISCAL.autofactura));
+  /** Error de la API al facturar. */
+  protected readonly errorServidor = signal<string | null>(null);
+  protected readonly generando = signal(false);
   protected readonly volver = this.portal.sesion() ? '/portal/mis-equipos' : '/portal';
   protected readonly privacidad = signal(false);
 
@@ -68,6 +75,7 @@ export class FacturaPortalComponent {
   protected readonly compra = computed(() => {
     const folio = normalizar(this.folio());
     if (!folio) return null;
+    if (this.conApi) return this.compraApi(folio);
     let origen = '';
     let total = 0;
     let fecha = '';
@@ -89,6 +97,21 @@ export class FacturaPortalComponent {
     if (f.getMonth() !== hoy.getMonth() || f.getFullYear() !== hoy.getFullYear()) return { error: 'Solo se puede facturar dentro del mismo mes de la compra. Para meses anteriores, pide ayuda en el taller.' };
     return { origen, total };
   });
+
+  /** Con la API: el folio debe ser de una venta suya pagada (las que ya tienen factura se muestran). */
+  private compraApi(folio: string): { error: string; factura?: Cfdi } | { origen: string; total: number; folio: string } {
+    const v = this.autofactura.facturables().find((x) => x.folio.toUpperCase() === folio);
+    if (!v) {
+      const ya = this.autofactura.facturas().find((f) => f.estado === 'timbrada' && (f.ventas ?? []).some((x) => x.toUpperCase() === folio));
+      if (ya) return { error: `Ese folio ya tiene la factura ${serieFolio(ya)}.`, factura: ya };
+      if (!this.autofactura.cargada()) return { error: 'Buscando tus compras…' };
+      return { error: 'No encontramos ese folio entre tus compras pagadas. Escribe el folio de venta de tu ticket (V-…).' };
+    }
+    const f = v.pagada ? new Date(v.pagada) : new Date();
+    const hoy = new Date();
+    if (f.getMonth() !== hoy.getMonth() || f.getFullYear() !== hoy.getFullYear()) return { error: 'Solo se puede facturar dentro del mismo mes de la compra. Para meses anteriores, pide ayuda en el taller.' };
+    return { origen: `Venta ${v.folio}`, total: v.total, folio: v.folio };
+  }
 
   protected readonly errores = computed(() => {
     const e: Record<string, string> = {};
@@ -117,9 +140,20 @@ export class FacturaPortalComponent {
   protected generar(): void {
     this.intentado.set(true);
     const c = this.compra();
-    if (!this.disponible || Object.keys(this.errores()).length || !c || !('total' in c)) return;
+    if (!this.disponible() || Object.keys(this.errores()).length || !c || !('total' in c)) return;
     const rfc = this.rfc().trim().toUpperCase();
     const razon = this.razon().trim().toUpperCase();
+    if (this.conApi && 'folio' in c) {
+      const fiscal = { rfc, razonSocial: razon, codigoPostal: this.cp(), regimen: this.regimen(), usoCfdi: this.uso(), correo: this.cliente?.correo ?? '' };
+      this.errorServidor.set(null);
+      this.generando.set(true);
+      this.autofactura.facturar(c.folio!, fiscal).subscribe((r) => {
+        this.generando.set(false);
+        if (r.ok) this.emitida.set(r.factura);
+        else this.errorServidor.set(r.mensaje);
+      });
+      return;
+    }
     const id = this.facturacion.timbrar({ cliente: razon, rfc, origen: c.origen!, total: c.total!, pidio: 'Autofactura' });
     this.emitida.set(this.facturacion.facturas().find((f) => serieFolio(f) === id) ?? null);
     // Se guardan para la próxima factura (como en C2.18).

@@ -74,7 +74,14 @@ export class ConfiguracionComponent {
 
   protected guardar(): void {
     if (!this.pendientes() || this.invalido()) return;
-    const cambios = this.servicio.guardar(this.niveles(), this.reglas(), this.jefe);
+    const { cambios, envio } = this.servicio.guardar(this.niveles(), this.reglas(), this.jefe);
+    // Si el servidor no lo aceptó, se avisa (la configuración se vuelve a leer de la API)
+    envio.subscribe((e) => {
+      if (!e) return;
+      this.aviso.set(`No se guardó en el servidor: ${e}`);
+      this.niveles.set(this.servicio.niveles().map((n) => ({ ...n })));
+      this.reglas.set({ ...this.servicio.reglas() });
+    });
     this.editando.set(null);
     this.niveles.set(this.servicio.niveles().map((n) => ({ ...n })));
     this.reglas.set({ ...this.servicio.reglas() });

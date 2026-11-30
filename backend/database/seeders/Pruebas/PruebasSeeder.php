@@ -1,17 +1,18 @@
 <?php
 
-namespace Database\Seeders;
+namespace Database\Seeders\Pruebas;
 
 use App\Models\User;
+use Database\Seeders\CatalogSeeder;
 use Illuminate\Database\Seeder;
 
 /**
  * Base para probar el sistema a mano: catálogos, un solo administrador y productos
  * con existencias. Los demás usuarios se dan de alta desde la pantalla de Usuarios.
  *
- * php artisan migrate:fresh --seeder=PruebasSeeder
+ * php artisan migrate:fresh --seeder="Database\Seeders\Pruebas\PruebasSeeder"
  *
- * En una base que ya tiene usuarios, solo los productos: php artisan db:seed --class=ProductosPruebaSeeder
+ * En una base que ya tiene usuarios, solo los productos: php artisan db:seed --class="Database\Seeders\Pruebas\ProductosPruebaSeeder"
  *
  * El administrador entra con su correo y la contraseña temporal de abajo; en el primer
  * inicio de sesión el sistema le pide crear su contraseña y elegir su pregunta secreta.

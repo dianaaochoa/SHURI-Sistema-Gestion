@@ -30,6 +30,8 @@ export class RegistrarPagoComponent {
   protected readonly origen = signal<OrigenPago>('transferencia');
   protected readonly referencia = signal('');
   protected readonly intentado = signal(false);
+  /** Error de la API al registrar el pago. */
+  protected readonly errorServidor = signal<string | null>(null);
   protected readonly hoy = hoyIso();
 
   protected readonly montoActual = computed(() => this.monto() ?? this.factura().saldo);
@@ -54,11 +56,18 @@ export class RegistrarPagoComponent {
     const monto = this.montoActual();
     const [a, m, d] = this.fecha().split('-').map(Number);
     const fecha = this.fecha() === this.hoy ? undefined : new Date(a, m - 1, d, 12).toISOString();
-    this.servicio.pagar({ proveedor: f.entrada.proveedor, documento: f.entrada.documento, monto, origen: this.origen(), referencia: this.referencia().trim(), por: this.nombre, fecha });
-    const resta = f.saldo - monto;
-    this.pagado.emit(
-      `Pago de ${formatearDinero(monto)} a ${f.entrada.documento} registrado${this.origen() === 'caja' ? ' (sale de caja y entra al corte)' : ''}. ${resta > 0.005 ? `Quedan ${formatearDinero(resta)} por pagar.` : 'La factura quedó pagada.'}`,
-    );
+    const origen = this.origen();
+    this.errorServidor.set(null);
+    this.servicio.pagar({ proveedor: f.entrada.proveedor, documento: f.entrada.documento, monto, origen, referencia: this.referencia().trim(), por: this.nombre, fecha }).subscribe((r) => {
+      if (!r.ok) {
+        this.errorServidor.set(r.mensaje);
+        return;
+      }
+      const resta = f.saldo - monto;
+      this.pagado.emit(
+        `Pago de ${formatearDinero(monto)} a ${f.entrada.documento} registrado${origen === 'caja' ? ' (sale de caja y entra al corte)' : ''}. ${resta > 0.005 ? `Quedan ${formatearDinero(resta)} por pagar.` : 'La factura quedó pagada.'}`,
+      );
+    });
   }
 
   @HostListener('document:keydown.escape')

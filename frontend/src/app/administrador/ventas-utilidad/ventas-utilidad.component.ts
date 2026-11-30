@@ -27,7 +27,8 @@ const METODOS = [
 export class VentasUtilidadComponent {
   private readonly estadisticas = inject(EstadisticasService);
   private readonly inventario = inject(InventarioService);
-  private readonly ventas = inject(HistorialVentasService).ventas;
+  private readonly historial = inject(HistorialVentasService);
+  private readonly ventas = this.historial.ventas;
   private readonly cortes = inject(CorteService).cortes;
   private readonly buscar = (sku: string) => this.inventario.buscar(sku);
 
@@ -46,6 +47,8 @@ export class VentasUtilidadComponent {
     const reales = this.ventasMes()
       .filter((v) => v.estado !== 'cancelada')
       .reduce((s, v) => s + calcularTotales(v.lineas, v.descuento).descuento * 1.16, 0);
+    // Con la API ya no hay historial de prueba: solo cuentan los descuentos reales
+    if (this.historial.conApi()) return reales;
     const ayer = new Date(new Date().setHours(0, 0, 0, 0) - DIA);
     const hasta = this.mes().hasta.getTime() < ayer.getTime() ? this.mes().hasta : ayer;
     const demo = hasta.getTime() >= this.mes().desde.getTime() ? this.estadisticas.suma(this.mes().desde, hasta).mostrador * DESCUENTO_DEMO : 0;

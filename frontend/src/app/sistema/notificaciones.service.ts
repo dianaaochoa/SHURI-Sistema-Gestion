@@ -1,11 +1,16 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { HttpClient } from '@angular/common/http';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { EMPTY, catchError, map, switchMap, timer } from 'rxjs';
+
+import { environment } from '../../environments/environment';
 import { AuthService, Rol } from '../acceso/auth.service';
 
 export type TonoNotificacion = 'exito' | 'advertencia' | 'info' | 'peligro' | 'neutro';
 
 export interface Notificacion {
-  id: number;
+  /** Número en los datos de prueba; UUID en la API. */
+  id: number | string;
   titulo: string;
   detalle: string;
   leida: boolean;
@@ -16,8 +21,16 @@ export interface Notificacion {
   ruta?: string;
 }
 
+/** Aviso como lo guarda Laravel (tabla notifications, GET /notifications). */
+interface NotificacionApi {
+  id: string;
+  read: boolean;
+  created_at: string | null;
+  data: { kind?: string; message?: string; service_order_folio?: string | null; stock?: number; difference?: number; [clave: string]: unknown };
+}
+
 /**
- * Avisos de prueba por rol mientras no exista la API.
+ * Avisos de prueba por rol (sin sesión de la API).
  * Los de la cajera son los de Figma C1.4 y los del técnico los de T1.2.
  */
 const DEMO: Record<Rol, Omit<Notificacion, 'id'>[]> = {
@@ -50,25 +63,102 @@ const DEMO: Record<Rol, Omit<Notificacion, 'id'>[]> = {
   ],
 };
 
+/** Cada cuánto se vuelven a pedir los avisos a la API. */
+const CADA = 60_000;
+
+/** "hace 5 min", "hace 2 h", "hace 3 días" */
+function hace(iso: string | null): string {
+  if (!iso) return '';
+  const minutos = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  if (minutos < 1) return 'ahora';
+  if (minutos < 60) return `hace ${minutos} min`;
+  const horas = Math.round(minutos / 60);
+  if (horas < 24) return `hace ${horas} h`;
+  const dias = Math.round(horas / 24);
+  return `hace ${dias} ${dias === 1 ? 'día' : 'días'}`;
+}
+
+/** Título, icono, tono y pantalla de cada tipo de aviso de la API, según el rol que lo ve. */
+function presentar(n: NotificacionApi, rol: Rol): Omit<Notificacion, 'id' | 'leida' | 'detalle'> {
+  const d = n.data;
+  const folio = d.service_order_folio ? `?folio=${d.service_order_folio}` : '';
+  switch (d.kind) {
+    case 'part_requested':
+      return { titulo: 'Solicitud de refacción', icono: 'menu/package', tono: 'advertencia', ruta: 'refacciones' };
+    case 'part_arrived':
+      return { titulo: 'Llegó tu refacción', icono: 'menu/package', tono: 'exito', ruta: 'refacciones' };
+    case 'low_stock': {
+      const ruta = rol === 'administrador' ? 'catalogo-y-precios' : 'inventario';
+      return d.stock === 0
+        ? { titulo: 'Producto agotado', icono: 'menu/warehouse', tono: 'peligro', ruta }
+        : { titulo: 'Stock bajo', icono: 'menu/warehouse', tono: 'advertencia', ruta };
+    }
+    case 'cash_difference':
+      return { titulo: `Corte con ${(d.difference ?? 0) < 0 ? 'faltante' : 'sobrante'}`, icono: 'menu/receipt', tono: 'peligro', ruta: rol === 'administrador' ? 'cortes-de-caja' : undefined };
+    case 'customer_message':
+      return { titulo: 'Nuevo mensaje de un cliente', icono: 'menu/msg', tono: 'info', ruta: rol === 'jefe-tecnicos' ? 'mensajes' : undefined };
+    case 'devices_abandoned':
+      return {
+        titulo: 'Equipos en abandono',
+        icono: 'menu/warehouse',
+        tono: 'advertencia',
+        ruta: rol === 'cajera' ? 'ordenes-de-servicio' : rol === 'jefe-tecnicos' ? 'equipos-terminados' : undefined,
+      };
+    case 'warranty_requested':
+      return { titulo: 'Nueva solicitud de garantía', icono: 'menu/shield', tono: 'info', ruta: rol === 'jefe-tecnicos' ? `garantias${folio}` : rol === 'tecnico' ? 'garantias' : undefined };
+    default:
+      return { titulo: 'Aviso', icono: 'menu/bell', tono: 'neutro' };
+  }
+}
+
+/**
+ * Campana de avisos (C1.4, J1.2, T1.2, AD1.2). Con sesión del personal en la API se leen de
+ * GET /notifications cada minuto y se marcan leídos en el servidor; sin ella, los de prueba del rol.
+ */
 @Injectable({ providedIn: 'root' })
 export class NotificacionesService {
+  private readonly http = inject(HttpClient);
+  private readonly api = environment.apiUrl;
   private readonly lista = signal<Notificacion[]>([]);
+  private conApi = false;
 
   readonly todas = this.lista.asReadonly();
   readonly nuevas = computed(() => this.lista().filter((n) => !n.leida));
 
   constructor() {
-    // Cada vez que cambia la sesión se cargan los avisos de ese rol.
-    toObservable(inject(AuthService).sesion).subscribe((sesion) =>
-      this.lista.set(sesion ? DEMO[sesion.rol].map((n, i) => ({ ...n, id: i + 1 })) : []),
-    );
+    // Cada vez que cambia la sesión se cargan los avisos de ese rol (y se reinicia la consulta periódica).
+    toObservable(inject(AuthService).sesion)
+      .pipe(
+        switchMap((sesion) => {
+          this.conApi = sesion?.id !== undefined;
+          if (!sesion || !this.conApi) {
+            this.lista.set(sesion ? DEMO[sesion.rol].map((n, i) => ({ ...n, id: i + 1 })) : []);
+            return EMPTY;
+          }
+          return timer(0, CADA).pipe(
+            switchMap(() => this.http.get<{ data: NotificacionApi[] }>(`${this.api}/notifications`).pipe(catchError(() => EMPTY))),
+            map((r) => r.data.map((n) => this.deApi(n, sesion.rol))),
+          );
+        }),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe((lista) => this.lista.set(lista));
   }
 
-  marcarLeida(id: number): void {
-    this.lista.update((lista) => lista.map((n) => (n.id === id ? { ...n, leida: true } : n)));
+  private deApi(n: NotificacionApi, rol: Rol): Notificacion {
+    const cuando = hace(n.created_at);
+    return { ...presentar(n, rol), id: n.id, leida: n.read, detalle: [n.data.message ?? '', cuando].filter(Boolean).join(' · ') };
+  }
+
+  marcarLeida(id: number | string): void {
+    const n = this.lista().find((x) => x.id === id);
+    if (!n || n.leida) return;
+    this.lista.update((lista) => lista.map((x) => (x.id === id ? { ...x, leida: true } : x)));
+    if (this.conApi) this.http.post(`${this.api}/notifications/${id}/read`, {}).subscribe({ error: () => undefined });
   }
 
   marcarTodoLeido(): void {
     this.lista.update((lista) => lista.map((n) => ({ ...n, leida: true })));
+    if (this.conApi) this.http.post(`${this.api}/notifications/read-all`, {}).subscribe({ error: () => undefined });
   }
 }
