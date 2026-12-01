@@ -6,12 +6,15 @@ use App\Mail\OrderUpdateMail;
 use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\Message;
+use App\Models\OrderFile;
 use App\Models\QuickReply;
 use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Notifications\CustomerMessageNotification;
 use App\Services\MailService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
@@ -97,6 +100,45 @@ class ChatService
             'type' => 'text',
             'body' => trim($body),
         ]);
+
+        $this->notifyCustomer($conversation->load('customer', 'serviceOrder'), $staff, $message);
+
+        return $message;
+    }
+
+    /**
+     * J11.4 Foto del avance: el jefe le manda al cliente una foto de su equipo. Solo va del taller
+     * al cliente (el portal no tiene cómo subir fotos). Se guarda como foto "progress" de la orden,
+     * visible para el cliente, y el mensaje apunta a ella en `data.photo_id`.
+     */
+    public function replyWithPhoto(Conversation $conversation, User $staff, UploadedFile $photo, ?string $caption): Message
+    {
+        if (! $conversation->service_order_id) {
+            throw ValidationException::withMessages(['photo' => 'Las fotos se envían en el chat de un equipo (con folio).']);
+        }
+
+        $message = DB::transaction(function () use ($conversation, $staff, $photo, $caption) {
+            $file = OrderFile::create([
+                'service_order_id' => $conversation->service_order_id,
+                'user_id' => $staff->id,
+                'type' => 'progress',
+                'path' => 'database',
+                'original_name' => mb_substr($photo->getClientOriginalName() ?: 'avance.jpg', 0, 150),
+                'mime_type' => $photo->getMimeType(),
+                'size_bytes' => $photo->getSize(),
+                'content' => $photo->get(),
+                'visible_to_customer' => true,
+            ]);
+
+            return Message::create([
+                'conversation_id' => $conversation->id,
+                'sender' => 'staff',
+                'user_id' => $staff->id,
+                'type' => 'photo',
+                'body' => filled($caption) ? trim($caption) : 'Foto del avance de tu equipo',
+                'data' => ['photo_id' => $file->id],
+            ]);
+        });
 
         $this->notifyCustomer($conversation->load('customer', 'serviceOrder'), $staff, $message);
 

@@ -71,12 +71,12 @@ export class ChatPortalComponent implements AfterViewChecked, OnDestroy {
     const o = this.orden();
     const mensajes = o ? (this.chat.de(o.folio)?.mensajes ?? []) : [];
     if (!mensajes.length) return [];
-    const grupos: { dia: string; mensajes: { de: string; texto: string; hora: string; estado: string; tono?: string }[] }[] = [];
+    const grupos: { dia: string; mensajes: { de: string; texto: string; hora: string; estado: string; tono?: string; foto?: string }[] }[] = [];
     mensajes.forEach((m, i) => {
       const dia = etiquetaDia(m.fecha);
       if (grupos.at(-1)?.dia !== dia) grupos.push({ dia, mensajes: [] });
       const contestado = mensajes.slice(i + 1).some((x) => x.de !== 'cliente');
-      grupos.at(-1)!.mensajes.push({ de: m.de, texto: m.texto, hora: hora(m.fecha), estado: m.de === 'cliente' ? (contestado ? 'Leído' : 'Enviado') : '', tono: m.tono });
+      grupos.at(-1)!.mensajes.push({ de: m.de, texto: m.texto, hora: hora(m.fecha), estado: m.de === 'cliente' ? (contestado ? 'Leído' : 'Enviado') : '', tono: m.tono, foto: m.foto });
     });
     return grupos;
   });
@@ -108,12 +108,5 @@ export class ChatPortalComponent implements AfterViewChecked, OnDestroy {
     if (!o || !t) return;
     this.chat.escribir(o.folio, t);
     this.texto.set('');
-  }
-
-  /** La foto la recibirá la API; aquí se avisa al jefe con su nombre. */
-  protected foto(input: HTMLInputElement): void {
-    const f = input.files?.[0];
-    input.value = '';
-    if (f && f.type.startsWith('image/')) this.enviar(`Foto adjunta: ${f.name}`);
   }
 }

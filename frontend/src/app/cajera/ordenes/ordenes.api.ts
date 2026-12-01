@@ -1,5 +1,5 @@
 import { REGLAS_TALLER } from '../../compartido/reglas-taller';
-import type { Concepto, DecisionGarantia, EstadoOrden, Evento, Orden, Prioridad, ReporteGarantia, Tecnico } from './ordenes.service';
+import type { Concepto, DecisionGarantia, EstadoOrden, EtapaFoto, Evento, FotoEvidencia, Orden, Prioridad, ReporteGarantia, Tecnico } from './ordenes.service';
 
 /** Orden como la responde la API (ServiceOrderResource, docs/api/endpoints.md §6). */
 export interface OrdenApi {
@@ -79,6 +79,41 @@ export interface OrdenApi {
   logs?: { type: string; description: string; visible_to_customer: boolean; user: string | null; created_at: string }[];
   /** Cronómetro del banco: minutos de los tramos cerrados y, si corre, desde cuándo. */
   timer?: { running: boolean; started_at: string | null; worked_minutes: number };
+  /** Fotos guardadas en el servidor; `url` es un enlace firmado que la etiqueta <img> abre sin token. */
+  photos?: FotoApi[];
+}
+
+export interface FotoApi {
+  id: number;
+  /** progress: foto del avance que el jefe mandó por el chat (no es evidencia del técnico). */
+  type: 'intake' | 'evidence' | 'warranty' | 'progress';
+  stage: string | null;
+  name: string | null;
+  url: string;
+  user: string | null;
+  created_at: string;
+}
+
+/** Etapa de la foto del técnico en la API ↔ en las pantallas. */
+export const ETAPA_A_API: Record<EtapaFoto, string> = {
+  diagnostico: 'diagnosis',
+  reparacion: 'repair',
+  adicional: 'additional_damage',
+  salida: 'exit',
+  'sin-reparar': 'not_repaired',
+  devolucion: 'return',
+  garantia: 'warranty',
+};
+const ETAPA_DE_API: Record<string, EtapaFoto> = Object.fromEntries(Object.entries(ETAPA_A_API).map(([k, v]) => [v, k as EtapaFoto]));
+
+/** Fotos de la API → fotos de recepción y evidencias del técnico. */
+function fotosDeApi(fotos: FotoApi[]): Pick<Orden, 'fotos' | 'evidencias'> {
+  const comun = (f: FotoApi) => ({ id: String(f.id), url: f.url, nombre: f.name ?? 'foto.jpg', fecha: f.created_at, por: f.user ?? '' });
+  const recepcion = fotos.filter((f) => f.type === 'intake').map(comun);
+  const evidencias = fotos
+    .filter((f) => f.type === 'evidence' || f.type === 'warranty')
+    .map((f) => ({ ...comun(f), etapa: f.type === 'warranty' ? 'garantia' : (ETAPA_DE_API[f.stage ?? ''] ?? 'diagnostico') }) as FotoEvidencia);
+  return { fotos: recepcion.length ? recepcion : undefined, evidencias: evidencias.length ? evidencias : undefined };
 }
 
 /** Lo que solo vive en el navegador por ahora (fotos, estante de bodega, avisos): se conserva al recargar. */
@@ -307,8 +342,8 @@ export function ordenDeApi(o: OrdenApi, extras: ExtrasLocales = {}): Orden {
       contrasena: extras.contrasena,
       pin: o.device_pin ?? undefined,
     },
-    fotos: extras.fotos,
-    evidencias: extras.evidencias,
+    // Con la API las fotos vienen del servidor (las ve todo el personal); sin ella, las del navegador
+    ...(o.photos ? fotosDeApi(o.photos) : { fotos: extras.fotos, evidencias: extras.evidencias }),
     prioridad: PRIORIDAD[o.priority] ?? 'normal',
     prometida: o.promised_date ?? undefined,
     diagnostico:

@@ -1,4 +1,5 @@
-import { Component, HostListener, computed, input, output, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { OrdenesService } from '../../cajera/ordenes/ordenes.service';
 
 /** Foto del equipo guardada en la orden (recepción en caja). */
 export interface FotoOrden {
@@ -72,7 +73,9 @@ export function reducirImagen(archivo: File): Promise<string> {
       }
     </div>
     @if (editable()) {
-      <p class="nota" [class.nota--error]="!!error()">{{ error() || fotos().length + ' de ' + maximo() + ' · se guardan con la orden' }}</p>
+      <p class="nota" [class.nota--error]="!!(error() || aviso())" role="status">
+        {{ error() || aviso() || (guardando() ? 'Guardando fotos…' : fotos().length + ' de ' + maximo() + ' · se guardan con la orden') }}
+      </p>
     }
     @if (abierta() !== null && fotos()[abierta()!]; as f) {
       <div class="visor" (click)="abierta.set(null)" role="dialog" aria-modal="true" aria-label="Foto del equipo">
@@ -120,6 +123,11 @@ export class FotosOrdenComponent {
   /** Imágenes nuevas ya reducidas. */
   readonly agregadas = output<{ url: string; nombre: string }[]>();
   readonly quitada = output<string>();
+
+  /** Envío al servidor (con la API): "Guardando fotos…" y el motivo si no se guardaron. */
+  private readonly ordenes = inject(OrdenesService);
+  protected readonly guardando = this.ordenes.subiendoFotos;
+  protected readonly aviso = this.ordenes.avisoFotos;
 
   protected readonly abierta = signal<number | null>(null);
   protected readonly cargando = signal(false);

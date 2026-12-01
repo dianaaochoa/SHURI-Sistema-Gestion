@@ -38,11 +38,7 @@
               <div><dt>{{ d.texto }}</dt><dd>{{ d.valor }}</dd></div>
             }
           </dl>
-          <div class="fotos">
-            @for (n of [1, 2, 3]; track n) {
-              <span class="foto-vacia foto-vacia--grande" role="img" [attr.aria-label]="'Foto del técnico ' + n"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
-            }
-          </div>
+          <app-fotos-orden class="fotos" [fotos]="fotos()" [tamano]="88" vacio="El técnico no subió fotos de la revisión." />
         } @else {
           <p class="nota">{{ orden().tecnico.nombre }} todavía está revisando el equipo. Podrás dictaminar cuando mande su reporte.</p>
         }

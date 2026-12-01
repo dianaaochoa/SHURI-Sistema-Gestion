@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { AuthService } from '../../../acceso/auth.service';
-import { Orden, OrdenesService } from '../../../cajera/ordenes/ordenes.service';
+import { Orden, OrdenesService, evidenciasDe } from '../../../cajera/ordenes/ordenes.service';
+import { FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
 import { formatearDinero } from '../../../compartido/formato';
 import { REGLAS_TALLER } from '../../../compartido/reglas-taller';
 
@@ -8,6 +9,7 @@ import { REGLAS_TALLER } from '../../../compartido/reglas-taller';
 @Component({
   selector: 'app-sin-reparacion',
   standalone: true,
+  imports: [FotosOrdenComponent],
   templateUrl: './sin-reparacion.component.html',
   styles: `
     .modal { max-width: 600px; }
@@ -28,6 +30,8 @@ export class SinReparacionComponent {
   private readonly jefe = inject(AuthService).sesion()?.nombre ?? '';
 
   readonly orden = input.required<Orden>();
+  /** Fotos con las que el técnico respalda que no tiene reparación (y las de su diagnóstico). */
+  protected readonly fotos = computed(() => evidenciasDe(this.orden(), 'sin-reparar', 'diagnostico'));
   readonly cerrar = output<void>();
   readonly confirmado = output<string>();
   readonly regresar = output<void>();

@@ -15,7 +15,10 @@
       }
     </div>
     <button type="button" class="atajo" [disabled]="!puedeCompartir()" (click)="compartir.emit()"><span class="icono" style="--icono: url(assets/menu/key.svg)"></span>Compartir estado</button>
-    <button type="button" class="atajo" (click)="foto.emit()"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span>Foto del avance</button>
+    <label class="atajo" [class.atajo--activo]="cargandoFoto()">
+      <span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span>{{ cargandoFoto() ? 'Preparando foto…' : 'Foto del avance' }}
+      <input type="file" accept="image/*" class="oculto" [disabled]="cargandoFoto()" (change)="elegirFoto($any($event.target))" />
+    </label>
   </div>
   <div class="chips">
     @for (r of servicio.rapidas().slice(0, 3); track $index) {
@@ -23,7 +26,10 @@
     }
   </div>
   <div class="escribir">
-    <button type="button" class="escribir__foto" aria-label="Enviar foto del avance" (click)="foto.emit()"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></button>
+    <label class="escribir__foto" aria-label="Enviar foto del avance">
+      <span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span>
+      <input type="file" accept="image/*" capture="environment" class="oculto" [disabled]="cargandoFoto()" (change)="elegirFoto($any($event.target))" />
+    </label>
     <textarea rows="1" [placeholder]="'Escribe tu respuesta a ' + nombre() + '…'" aria-label="Respuesta" [value]="texto()" (input)="texto.set($any($event.target).value)" (keydown)="alTeclear($event)"></textarea>
     <button type="button" class="boton boton--primario boton--40 enviar" [disabled]="!texto().trim()" (click)="mandar()">
       <span class="icono" style="--icono: url(assets/iconos/send.svg)"></span><span class="enviar__texto">Enviar</span>

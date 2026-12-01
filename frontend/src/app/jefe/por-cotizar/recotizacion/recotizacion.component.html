@@ -10,7 +10,7 @@
 
     <div class="reporte">
       <p>“{{ orden().danoAdicional?.texto }}” · {{ orden().danoAdicional?.urgente ? 'Urgente: el equipo no funciona sin esto' : 'No urgente: el equipo funciona' }}</p>
-      <span class="foto-vacia" role="img" aria-label="Foto del daño"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
+      <app-fotos-orden [fotos]="fotos()" [tamano]="56" vacio="Sin fotos del daño." />
     </div>
 
     @if (autorizado(); as a) {
