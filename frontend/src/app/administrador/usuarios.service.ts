@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { CuentaUsuario, Rol, SesionActiva, SesionActivaApi, Turno, sesionActivaDesdeApi } from '../acceso/auth.service';
+import { CuentaUsuario, Rol, SesionActiva, SesionActivaApi, TURNO_A_API, TURNO_DE_API, Turno, sesionActivaDesdeApi } from '../acceso/auth.service';
 import { erroresDeCampos, mensajeDeError } from '../api/errores-api';
 
 /** Empleado como lo responde la API (GET /users, docs/api/endpoints.md §13). */
@@ -37,8 +37,6 @@ const ROL_DE_SLUG: Record<string, Rol> = {
 };
 export const ID_DE_ROL: Record<Rol, number> = { administrador: 1, 'jefe-tecnicos': 2, tecnico: 3, cajera: 4 };
 
-const TURNO_DE_API: Record<string, Turno> = { morning: 'Matutino', evening: 'Vespertino' };
-const TURNO_A_API: Record<Turno, string> = { Matutino: 'morning', Vespertino: 'evening' };
 
 /** "09:00" → "9:00" */
 const horaCorta = (h: string) => h.replace(/^0/, '');

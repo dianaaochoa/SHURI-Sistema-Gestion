@@ -1026,7 +1026,7 @@ Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#7
 | Frontend (Angular) | **Vercel** | `https://<proyecto>.vercel.app` | Automático en cada push a `main` ([`frontend/vercel.json`](frontend/vercel.json)). |
 | API (Laravel) | **Render** (Docker) | `https://shuri-api.onrender.com/api/v1` | Automático en cada push a `main` ([`render.yaml`](render.yaml), [`backend/Dockerfile`](backend/Dockerfile)). |
 | Base de datos | **Aiven** (MySQL 8, plan gratuito) | Conexión cifrada con SSL | Las migraciones corren al arrancar la API. |
-| Correo (MFA, avisos) | **Brevo** (SMTP) | `smtp-relay.brevo.com:587` | — |
+| Correo (MFA, avisos) | **Brevo** (API HTTP) | `https://api.brevo.com/v3/smtp/email` | `MAIL_MAILER=brevo` ([`BrevoApiTransport`](backend/app/Mail/Transport/BrevoApiTransport.php)): el plan gratuito de Render bloquea los puertos SMTP, la API va por HTTPS. |
 
 Los tres servicios dan **HTTPS** automático. La API está detrás del proxy de Render, que termina el HTTPS (`TRUSTED_PROXIES=*`), así que Laravel envía la cabecera HSTS.
 
@@ -1035,7 +1035,7 @@ flowchart LR
     U["👥 Usuarios"] -- HTTPS --> V["Vercel<br/>Angular (estático)"]
     V -- "HTTPS · JSON · token Bearer" --> R["Render<br/>Laravel + Apache (Docker)"]
     R -- "SSL" --> A[("Aiven<br/>MySQL 8")]
-    R -- "SMTP TLS" --> B["Brevo<br/>correo"]
+    R -- "HTTPS · API" --> B["Brevo<br/>correo"]
 ```
 
 ### 20.2 Variables de entorno de producción
@@ -1051,7 +1051,8 @@ Se capturan en el panel de cada servicio; **ninguna contraseña está en el repo
 | `PORTAL_URL` / `STAFF_LOGIN_URL` | `…/portal` · `…/iniciar-sesion` | Para los enlaces de los correos |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | — | Panel del servicio MySQL en Aiven |
 | `DB_SSL_CA_CERT` | Texto completo del certificado (`-----BEGIN CERTIFICATE-----…`) | Aiven → *CA certificate* |
-| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | — | Brevo → *SMTP & API* |
+| `BREVO_API_KEY` | `xkeysib-…` | Brevo → *SMTP & API* → *API Keys* |
+| `MAIL_FROM_ADDRESS` | Correo verificado como remitente | Brevo → *Senders, Domains & Dedicated IPs* |
 | `LOG_CHANNEL` | `stderr` | Los registros aparecen en la pestaña **Logs** de Render |
 
 La URL de la API del frontend está en [`frontend/src/environments/environment.prod.ts`](frontend/src/environments/environment.prod.ts); `ng build` la usa en lugar de la de desarrollo.

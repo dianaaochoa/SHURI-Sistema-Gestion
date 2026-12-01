@@ -82,6 +82,17 @@ class ChatTest extends TestCase
         Notification::assertSentTo($this->head, CustomerMessageNotification::class);
     }
 
+    public function test_the_portal_shows_the_name_of_the_registered_head_technician(): void
+    {
+        // Un administrador (también puede responder) dado de alta antes no se muestra como jefe
+        User::factory()->admin()->create(['name' => 'Brisa Admin']);
+        $this->head->update(['name' => 'Pao Ramírez']);
+
+        $this->as($this->ana, 'GET', '/api/v1/portal/chat')
+            ->assertOk()
+            ->assertJsonPath('availability.name', 'Pao Ramírez');
+    }
+
     public function test_further_messages_go_to_the_same_conversation_without_more_notifications(): void
     {
         Notification::fake();

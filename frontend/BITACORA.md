@@ -4,7 +4,7 @@ Registro vivo de lo que se construye en el frontend (Angular 17). Se actualiza *
 
 - **Diseño fuente:** [Figma · SHURI](https://www.figma.com/design/wUFXid6RcC3a6H9iEdokWi/Untitled) (exportes en [`docs/diseno/`](../docs/diseno/README.md))
 - **Rama de trabajo:** `feature/frontend-ui`
-- **Última actualización:** 23 nov 2026 (limpieza y rendimiento: logo de 36 KB, paquete inicial de 428.7 kB, presupuesto de CSS, clientes de prueba unificados y Excel .xlsx de verdad sin librerías)
+- **Última actualización:** 30 nov 2026 (esta rama quedó igual a `main` v0.4.0 más lo último de `feature/backend`; el sistema corre completo con la API de Laravel)
 
 ---
 
@@ -562,6 +562,22 @@ npm install
 npm start          # http://localhost:4200
 npm run build      # compilación de producción
 ```
+
+**Con la API (desde la integración completa, v0.4.0).** El personal y el portal usan el backend de Laravel; hay que levantar los dos:
+
+```bash
+cd backend
+composer install                    # en PowerShell (el unzip de Git Bash se traba)
+copy .env.example .env              # y llenar DB_*, SUPERUSER_* y MAIL_*
+php artisan key:generate
+php artisan migrate:fresh --seed    # catálogos, el súper usuario del .env y productos
+php artisan db:seed --class="Database\Seeders\Pruebas\DemoUsersSeeder"   # admin, jefe, carlos, laura y sofia (contraseña: password)
+php artisan serve --port=8000       # API en http://localhost:8000/api/v1
+```
+
+- `DatabaseSeeder` ya no crea usuarios ni datos de prueba: solo catálogos, el **súper usuario** (`SUPERUSER_NAME`, `SUPERUSER_USERNAME`, `SUPERUSER_EMAIL`, `SUPERUSER_PASSWORD` del `.env`) y los productos. Los de prueba están en `database/seeders/Pruebas`.
+- Todos entran con contraseña + **código por correo**. Con `MAIL_MAILER=log` el código se lee en `backend/storage/logs/laravel.log` (sirve para cualquier correo). Para mandarlos de verdad: `MAIL_MAILER=smtp` con la cuenta del taller, o `MAIL_MAILER=brevo` con `BREVO_API_KEY`.
+- Lo que sigue abajo (usuarios `vcastillo`, `amartinez`…) es de cuando el frontend funcionaba sin API.
 
 **Usuarios de prueba** (mientras no exista la API de Laravel), definidos en `src/app/acceso/auth.service.ts`:
 
@@ -2162,3 +2178,13 @@ Reglas tomadas del [README principal](../README.md) (sección 12) y de [`.github
   - el inicio de sesión carga aparte; el panel de notificaciones abre; “Reimprimir” en Ventas abre la vista de impresión; el logo nuevo carga (256 px)
   - `ng build` sin avisos (paquete inicial 428.7 kB); sin errores en consola
   - no se pudo abrir el `.xlsx` con Excel ni con `openpyxl` (la instalación quedó bloqueada)
+
+### 30 nov 2026 · Rama al día con main y el backend completo en el equipo
+- Pedido del usuario: revisar todo lo subido y dejar el sistema corriendo en su equipo con el backend completo; súper usuario con sus datos y correos en el log.
+- En GitHub: la integración completa ya está en `develop` y `main` (PR #37 de Brisa, #38 docs de pruebas, #40 y #41 de Diana, v0.4.0 con 299 pruebas aprobadas). `feature/backend` trae 5 commits más (29–30 nov): correo por Brevo y seeders de producción con súper usuario, alta y estado real de las cajas, turno y caja preseleccionados, ícono de SHURI y el nombre del jefe en el chat del portal.
+- Se unió `main` a esta rama (los 7 conflictos con la versión de `main`; la rama quedó idéntica a `main`) y después `feature/backend` (sin conflictos). El PR #32 quedó superado por la integración completa.
+- Equipo local: `composer install`, `backend/.env` con el súper usuario `gael`, `MAIL_MAILER=log`, `migrate:fresh --seed` y `DemoUsersSeeder`.
+- Verificado:
+  - `gael` → código del log → `/administrador/inicio` (“Buenas noches, Gael”)
+  - Usuarios y permisos lista los 6 usuarios de la base (gael como Super usuario); Catálogo y precios muestra los productos de `CatalogoProductosSeeder`
+  - `ng build` sin errores; aviso de tamaño (paquete inicial 511.2 kB contra 500 kB); sin errores en consola

@@ -2,9 +2,8 @@ import { AfterViewChecked, Component, ElementRef, OnDestroy, computed, effect, i
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { NEGOCIO } from '../../cajera/documentos/documentos.service';
 import { REGLAS_TALLER } from '../../compartido/reglas-taller';
-import { ChatPortalService } from './chat-portal.service';
+import { ChatPortalService, inicialesDe } from './chat-portal.service';
 import { ESTADO_PORTAL, PortalService } from '../portal.service';
 
 const DIA = 86_400_000;
@@ -47,9 +46,11 @@ export class ChatPortalComponent implements AfterViewChecked, OnDestroy {
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
   private ultimoLargo = 0;
 
-  protected readonly jefe = NEGOCIO.encargado;
-  protected readonly iniciales = NEGOCIO.encargado.split(' ').map((p) => p[0]).join('').slice(0, 2);
-  protected readonly primerNombre = NEGOCIO.encargado.split(' ')[0];
+  /** El jefe de técnicos dado de alta (llega con la disponibilidad del chat). */
+  protected readonly jefe = this.chat.encargado;
+  protected readonly iniciales = computed(() => inicialesDe(this.jefe()));
+  /** "Pao te responderá…"; sin nombre: "El jefe de técnicos te responderá…" */
+  protected readonly primerNombre = computed(() => (this.jefe() === 'Jefe de técnicos' ? 'El jefe de técnicos' : this.jefe().split(' ')[0]));
   protected readonly preguntas = PREGUNTAS;
   protected readonly texto = signal('');
   protected readonly horario = enHorario();

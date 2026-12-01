@@ -25,14 +25,27 @@ export class AbrirTurnoComponent implements AfterViewInit {
     return formatearHora(new Date(iso));
   }
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly cajera = inject(AuthService).sesion()?.nombre ?? '';
+  private readonly sesion = inject(AuthService).sesion();
+  protected readonly cajera = this.sesion?.nombre ?? '';
   protected readonly cajas = this.caja.cajas;
   protected readonly fondoAsignado = this.caja.fondoAsignado;
 
   protected readonly fecha = formatearFechaCorta(new Date());
-  protected readonly turnos: NombreTurno[] = ['Matutino', 'Vespertino'];
-  protected cajaElegida = this.cajas[0];
-  protected turnoElegido: NombreTurno = new Date().getHours() < 14 ? 'Matutino' : 'Vespertino';
+  protected readonly turnos: NombreTurno[] = ['Matutino', 'Vespertino', 'Completo'];
+  /** Su caja asignada en Usuarios, si está activa y libre; si no, la primera caja libre. */
+  protected cajaElegida = this.cajaSugerida();
+  /** Su turno asignado en Usuarios; si no tiene, según la hora (antes de las 14:00, matutino). Lo puede cambiar si cubre a alguien. */
+  protected turnoElegido: NombreTurno = this.sesion?.turno ?? (new Date().getHours() < 14 ? 'Matutino' : 'Vespertino');
+  /** El turno preseleccionado viene de su asignación (para mostrarlo en la pantalla). */
+  protected readonly turnoAsignado = this.sesion?.turno ?? null;
+
+  private cajaSugerida(): string {
+    const registros = this.caja.ocupacion();
+    const libre = (nombre: string) => !registros.find((r) => r.nombre === nombre)?.abierto;
+    const asignada = registros.find((r) => r.id === this.sesion?.cajaId)?.nombre;
+    if (asignada && libre(asignada)) return asignada;
+    return this.cajas.find(libre) ?? this.cajas[0];
+  }
 
   /** Total del fondo inicial que escribe la cajera. */
   protected readonly fondo = signal<number | null>(null);

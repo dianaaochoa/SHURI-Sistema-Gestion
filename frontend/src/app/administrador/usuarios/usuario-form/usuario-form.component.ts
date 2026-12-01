@@ -51,7 +51,7 @@ export class UsuarioFormComponent implements OnInit {
   protected readonly roles = ROLES;
   protected readonly niveles = NIVELES_DESCUENTO;
   protected readonly horarios = HORARIOS;
-  protected readonly turnos: Turno[] = ['Matutino', 'Vespertino'];
+  protected readonly turnos: Turno[] = ['Matutino', 'Vespertino', 'Completo'];
 
   protected readonly nombre = signal('');
   protected readonly usuario = signal('');
