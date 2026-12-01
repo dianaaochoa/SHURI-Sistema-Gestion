@@ -966,7 +966,9 @@ La estrategia completa está en [`docs/pruebas/`](docs/pruebas/README.md):
 | [Plan de pruebas](docs/pruebas/plan-de-pruebas.md) | Objetivos, alcance, tipos de prueba, herramientas, ambientes, criterios de entrada, salida y aceptación, responsables, calendario y riesgos |
 | [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 107 casos con ID, precondiciones, pasos, resultado esperado y obtenido, estado y prueba automática que los respalda; trazabilidad a los requisitos y pruebas manuales por rol |
 | [Pruebas de seguridad](docs/pruebas/pruebas-de-seguridad.md) | Controles organizados según OWASP: autenticación, MFA, sesiones, autorización, inyección SQL, XSS, CSRF, datos sensibles y auditoría |
-| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | 23 defectos con severidad, pasos para reproducir, causa, resolución y estado |
+| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | 25 defectos con severidad, pasos para reproducir, causa, resolución y estado |
+| [Pruebas del frontend](docs/pruebas/pruebas-frontend.md) | Unitarias de Angular con cobertura, E2E con Playwright y revisión de diseño adaptativo (Félix) |
+| [Manual de usuario](docs/manual-de-usuario.md) | Cómo entrar, credenciales de prueba y flujos principales de cada rol y del portal |
 
 ### 18.1 Resumen de las pruebas automatizadas
 
@@ -975,10 +977,10 @@ La estrategia completa está en [`docs/pruebas/`](docs/pruebas/README.md):
 | Unitarias del backend | PHPUnit | 6 | ✅ |
 | Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 307 | ✅ |
 | Seguridad (incluidas en las anteriores) | PHPUnit + revisión OWASP | — | ✅ |
-| Unitarias del frontend | Jasmine + Karma | 1 | ✅ |
+| Unitarias del frontend | Jasmine + Karma | 66 | ✅ (30 nov 2026) |
 | Compilación de producción del frontend | Angular CLI | — | ✅ sin errores |
-| Funcionales / E2E | Playwright | — | ⏳ Pendiente |
-| **Total automatizadas** | | **314** | **✅ 0 fallas** (29 nov 2026) |
+| Funcionales / E2E | Playwright (`frontend/e2e/`) | 9 | ✅ (1 dic 2026; CP-E2E-03 pendiente) |
+| **Total automatizadas** | | **388** | **✅ 0 fallas** (backend 29 nov · frontend 30 nov y 1 dic 2026) |
 
 ### 18.2 Cómo ejecutar las pruebas
 
@@ -1026,7 +1028,7 @@ Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#7
 | Frontend (Angular) | **Vercel** | `https://<proyecto>.vercel.app` | Automático en cada push a `main` ([`frontend/vercel.json`](frontend/vercel.json)). |
 | API (Laravel) | **Render** (Docker) | `https://shuri-api.onrender.com/api/v1` | Automático en cada push a `main` ([`render.yaml`](render.yaml), [`backend/Dockerfile`](backend/Dockerfile)). |
 | Base de datos | **Aiven** (MySQL 8, plan gratuito) | Conexión cifrada con SSL | Las migraciones corren al arrancar la API. |
-| Correo (MFA, avisos) | **Brevo** (SMTP) | `smtp-relay.brevo.com:587` | — |
+| Correo (MFA, avisos) | **Brevo** (API HTTP) | `https://api.brevo.com/v3/smtp/email` | `MAIL_MAILER=brevo` ([`BrevoApiTransport`](backend/app/Mail/Transport/BrevoApiTransport.php)): el plan gratuito de Render bloquea los puertos SMTP, la API va por HTTPS. |
 
 Los tres servicios dan **HTTPS** automático. La API está detrás del proxy de Render, que termina el HTTPS (`TRUSTED_PROXIES=*`), así que Laravel envía la cabecera HSTS.
 
@@ -1035,7 +1037,7 @@ flowchart LR
     U["👥 Usuarios"] -- HTTPS --> V["Vercel<br/>Angular (estático)"]
     V -- "HTTPS · JSON · token Bearer" --> R["Render<br/>Laravel + Apache (Docker)"]
     R -- "SSL" --> A[("Aiven<br/>MySQL 8")]
-    R -- "SMTP TLS" --> B["Brevo<br/>correo"]
+    R -- "HTTPS · API" --> B["Brevo<br/>correo"]
 ```
 
 ### 20.2 Variables de entorno de producción
@@ -1051,7 +1053,8 @@ Se capturan en el panel de cada servicio; **ninguna contraseña está en el repo
 | `PORTAL_URL` / `STAFF_LOGIN_URL` | `…/portal` · `…/iniciar-sesion` | Para los enlaces de los correos |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | — | Panel del servicio MySQL en Aiven |
 | `DB_SSL_CA_CERT` | Texto completo del certificado (`-----BEGIN CERTIFICATE-----…`) | Aiven → *CA certificate* |
-| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | — | Brevo → *SMTP & API* |
+| `BREVO_API_KEY` | `xkeysib-…` | Brevo → *SMTP & API* → *API Keys* |
+| `MAIL_FROM_ADDRESS` | Correo verificado como remitente | Brevo → *Senders, Domains & Dedicated IPs* |
 | `LOG_CHANNEL` | `stderr` | Los registros aparecen en la pestaña **Logs** de Render |
 
 La URL de la API del frontend está en [`frontend/src/environments/environment.prod.ts`](frontend/src/environments/environment.prod.ts); `ng build` la usa en lugar de la de desarrollo.

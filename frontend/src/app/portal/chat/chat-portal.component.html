@@ -1,8 +1,8 @@
 <header class="cabecera">
   <div class="cabecera__fila">
     <a class="atras" [routerLink]="orden() ? '/portal/equipo/' + orden()!.folio.replace('#', '') : '/portal/mis-equipos'" aria-label="Volver"><img src="assets/cajera/chev-r.svg" width="16" height="16" alt="" /></a>
-    <span class="avatar" aria-hidden="true">{{ iniciales }}</span>
-    <span class="persona"><strong>{{ jefe }}</strong><small [class.apagado]="!disponible() || !horario.abierto">Jefe de técnicos</small></span>
+    <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
+    <span class="persona"><strong>{{ jefe() }}</strong><small [class.apagado]="!disponible() || !horario.abierto">Jefe de técnicos</small></span>
   </div>
   @if (orden(); as o) {
     <div class="folio">
@@ -15,9 +15,9 @@
 
 @if (orden()) {
   @if (!disponible()) {
-    <p class="franja"><span class="icono" style="--icono: url(assets/menu/history.svg)"></span>{{ chat.avisoAusencia() || primerNombre + ' no está disponible hoy. Tu mensaje queda guardado y te responderá mañana a partir de las 9:00.' }} Si tu equipo está listo, puedes pasar por él con tu folio.</p>
+    <p class="franja"><span class="icono" style="--icono: url(assets/menu/history.svg)"></span>{{ chat.avisoAusencia() || primerNombre() + ' no está disponible hoy. Tu mensaje queda guardado y te responderá mañana a partir de las 9:00.' }} Si tu equipo está listo, puedes pasar por él con tu folio.</p>
   } @else if (!horario.abierto) {
-    <p class="franja"><span class="icono" style="--icono: url(assets/menu/history.svg)"></span>Estamos fuera de horario. {{ primerNombre }} te responderá {{ horario.cuando }}. Tu mensaje queda guardado.</p>
+    <p class="franja"><span class="icono" style="--icono: url(assets/menu/history.svg)"></span>Estamos fuera de horario. {{ primerNombre() }} te responderá {{ horario.cuando }}. Tu mensaje queda guardado.</p>
   }
 
   <main class="mensajes" #lista aria-live="polite">

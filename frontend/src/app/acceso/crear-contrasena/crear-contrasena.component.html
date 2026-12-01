@@ -105,18 +105,8 @@
   </div>
 
   <div class="campo">
-    <label class="campo__etiqueta" for="pregunta">Elige una pregunta *</label>
-    <select
-      id="pregunta"
-      class="campo__input campo__select"
-      formControlName="pregunta"
-      [class.campo__control--error]="campoInvalido('pregunta')"
-    >
-      <option value="" disabled>Selecciona una pregunta</option>
-      @for (p of preguntas(); track p.clave) {
-        <option [value]="p.clave">{{ p.texto }}</option>
-      }
-    </select>
+    <span class="campo__etiqueta" id="pregunta-etiqueta">Elige una pregunta *</span>
+    <app-selector-pregunta id="pregunta" etiquetaId="pregunta-etiqueta" formControlName="pregunta" [preguntas]="preguntas()" [error]="campoInvalido('pregunta')" />
     @if (campoInvalido('pregunta')) {
       <span class="campo__error">Elige una pregunta.</span>
     }

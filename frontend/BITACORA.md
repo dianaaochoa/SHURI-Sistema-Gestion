@@ -4,7 +4,7 @@ Registro vivo de lo que se construye en el frontend (Angular 17). Se actualiza *
 
 - **Diseño fuente:** [Figma · SHURI](https://www.figma.com/design/wUFXid6RcC3a6H9iEdokWi/Untitled) (exportes en [`docs/diseno/`](../docs/diseno/README.md))
 - **Rama de trabajo:** `feature/frontend-ui`
-- **Última actualización:** 23 nov 2026 (limpieza y rendimiento: logo de 36 KB, paquete inicial de 428.7 kB, presupuesto de CSS, clientes de prueba unificados y Excel .xlsx de verdad sin librerías)
+- **Última actualización:** 1 dic 2026 (defectos de diseño: línea del stepper del técnico, doble barra de desplazamiento al subir fotos y selector de pregunta secreta con tarjetas)
 
 ---
 
@@ -375,6 +375,7 @@ flowchart LR
   RT9["compartido/reglas-taller.ts<br/>REGLAS_TALLER (J9)"]:::serv
   ADO["compartido/ajustes-documentos.ts<br/>AJUSTES_TICKET, CLAUSULAS_RECEPCION,<br/>FORMAS_PAGO_CAJA y AVISOS_CORREO"]:::serv
   FTO["compartido/fotos-orden<br/>FotosOrden: miniaturas, agregar,<br/>quitar y visor (recepción y técnico)"]:::comp
+  SPR["compartido/selector-pregunta<br/>SelectorPregunta: tarjetas con ícono<br/>(Mi perfil, Crea tu contraseña y portal)"]:::comp
   CDN["compartido/campo-dinero.directive.ts<br/>[(campoDinero)]: 1000 al escribir,<br/>$1,000.00 fuera del campo"]:::comp
   CFA["ConfiguracionAdmin AD9<br/>7 pestañas: Negocio · Cajas · Documentos<br/>Taller · Facturación · Mensajes · Correo"]:::comp
   CFS["ConfiguracionService<br/>borrador que se guarda junto"]:::serv
@@ -562,6 +563,22 @@ npm install
 npm start          # http://localhost:4200
 npm run build      # compilación de producción
 ```
+
+**Con la API (desde la integración completa, v0.4.0).** El personal y el portal usan el backend de Laravel; hay que levantar los dos:
+
+```bash
+cd backend
+composer install                    # en PowerShell (el unzip de Git Bash se traba)
+copy .env.example .env              # y llenar DB_*, SUPERUSER_* y MAIL_*
+php artisan key:generate
+php artisan migrate:fresh --seed    # catálogos, el súper usuario del .env y productos
+php artisan db:seed --class="Database\Seeders\Pruebas\DemoUsersSeeder"   # admin, jefe, carlos, laura y sofia (contraseña: password)
+php artisan serve --port=8000       # API en http://localhost:8000/api/v1
+```
+
+- `DatabaseSeeder` ya no crea usuarios ni datos de prueba: solo catálogos, el **súper usuario** (`SUPERUSER_NAME`, `SUPERUSER_USERNAME`, `SUPERUSER_EMAIL`, `SUPERUSER_PASSWORD` del `.env`) y los productos. Los de prueba están en `database/seeders/Pruebas`.
+- Todos entran con contraseña + **código por correo**. Con `MAIL_MAILER=log` el código se lee en `backend/storage/logs/laravel.log` (sirve para cualquier correo). Para mandarlos de verdad: `MAIL_MAILER=smtp` con la cuenta del taller, o `MAIL_MAILER=brevo` con `BREVO_API_KEY`.
+- Lo que sigue abajo (usuarios `vcastillo`, `amartinez`…) es de cuando el frontend funcionaba sin API.
 
 **Usuarios de prueba** (mientras no exista la API de Laravel), definidos en `src/app/acceso/auth.service.ts`:
 
@@ -856,6 +873,7 @@ frontend/src/
     │   ├── formato.ts         # dinero, fechas, horas, duración, saludo
     │   ├── reglas-taller.ts   # SLA, vigencia, garantía, bodega y revisión (las cambia J9)
     │   ├── fotos-orden/       # fotos del equipo al recibirlo: miniaturas, agregar, quitar y visor
+    │   ├── selector-pregunta/ # pregunta secreta en tarjetas (radios nativos, sirve con formControlName)
     │   ├── campo-dinero.directive.ts  # campos de dinero: 1000 al escribir, $1,000.00 fuera del campo
     │   ├── qr/                # generador de códigos QR propio y <app-qr> en SVG
     │   └── excel.ts           # leer y escribir .xlsx (ZIP + XML) sin librerías
@@ -2162,3 +2180,39 @@ Reglas tomadas del [README principal](../README.md) (sección 12) y de [`.github
   - el inicio de sesión carga aparte; el panel de notificaciones abre; “Reimprimir” en Ventas abre la vista de impresión; el logo nuevo carga (256 px)
   - `ng build` sin avisos (paquete inicial 428.7 kB); sin errores en consola
   - no se pudo abrir el `.xlsx` con Excel ni con `openpyxl` (la instalación quedó bloqueada)
+
+### 30 nov 2026 · Rama al día con main y el backend completo en el equipo
+- Pedido del usuario: revisar todo lo subido y dejar el sistema corriendo en su equipo con el backend completo; súper usuario con sus datos y correos en el log.
+- En GitHub: la integración completa ya está en `develop` y `main` (PR #37 de Brisa, #38 docs de pruebas, #40 y #41 de Diana, v0.4.0 con 299 pruebas aprobadas). `feature/backend` trae 5 commits más (29–30 nov): correo por Brevo y seeders de producción con súper usuario, alta y estado real de las cajas, turno y caja preseleccionados, ícono de SHURI y el nombre del jefe en el chat del portal.
+- Se unió `main` a esta rama (los 7 conflictos con la versión de `main`; la rama quedó idéntica a `main`) y después `feature/backend` (sin conflictos). El PR #32 quedó superado por la integración completa.
+- Equipo local: `composer install`, `backend/.env` con el súper usuario `gael`, `MAIL_MAILER=log`, `migrate:fresh --seed` y `DemoUsersSeeder`.
+- Verificado:
+  - `gael` → código del log → `/administrador/inicio` (“Buenas noches, Gael”)
+  - Usuarios y permisos lista los 6 usuarios de la base (gael como Super usuario); Catálogo y precios muestra los productos de `CatalogoProductosSeeder`
+  - `ng build` sin errores; aviso de tamaño (paquete inicial 511.2 kB contra 500 kB); sin errores en consola
+
+### 30 nov 2026 · Documentación y pruebas del frontend (rúbrica de la Unidad 4)
+- Pedido del usuario: revisar en la rúbrica de la Unidad 4 qué documentación le toca como frontend y hacerla. **Sin commit ni push** (pedido del usuario).
+- Según el plan de pruebas (§3, §7 y §11), a Félix le tocan: pruebas unitarias de Angular, pruebas E2E con Playwright y la revisión de diseño adaptativo (CP-UI-01). Se agregó el manual de usuario (criterio de la rúbrica sin responsable).
+- **Unitarias (Jasmine + Karma):** 8 archivos `*.spec.ts` nuevos (token, errores e interceptor de la API, `AuthService`, pantalla de inicio de sesión, guards de `app.routes`, `PermisosService` y utilidades: formatos, reglas de contraseña, navegación, totales del POS, Excel y QR). **66 de 66** aprobadas; cobertura global de líneas 26.5 % y 70–100 % en las clases principales.
+- **E2E:** `playwright.config.ts` (Chrome instalado), `e2e/apoyo.ts` (lee el código MFA y la contraseña temporal del log) y 4 archivos con CP-E2E-01, CP-E2E-02, CP-MFA-07, CP-SES-06, CP-REC-07, CP-SEG-11 y CP-E2E-03 (`test.fixme`). Script `npm run e2e`. La instalación de `@playwright/test` quedó bloqueada en el equipo: los 6 flujos se ejecutaron paso a paso en el navegador contra la API local y se verificaron en la base de datos.
+- **CP-UI-01:** cajera, acceso y portal medidos en 360, 768, 1366 y 1920 px; solo el punto de venta a 360 px se desplaza 11 px.
+- **Defectos nuevos:** BUG-24 (el enlace "Entrar con mi contraseña temporal" no llena el usuario) y BUG-25 (punto de venta a 360 px). Ambos de severidad baja y abiertos.
+- **Documentos:** `docs/pruebas/pruebas-frontend.md` y `docs/manual-de-usuario.md` (nuevos); actualizados el plan de pruebas, los casos de prueba (103 de 107 aprobados), el registro de defectos (25), el índice de `docs/pruebas` y el README.
+
+### 1 dic 2026 · Playwright instalado y E2E corriendo
+- Pedido del usuario: instalar Playwright. **Sin commit ni push.**
+- `@playwright/test` 1.49.1 en `devDependencies` (usa el Chrome instalado: no descarga navegadores).
+- Ajustes a los scripts tras la primera corrida: etiqueta exacta de "Nueva contraseña", "Cerrar todas las demás" con cualquier número, esperar el modal de abrir turno, agregar con el botón "Agregar" cuando llega el resultado y esperar la respuesta de `POST /sales`.
+- `php artisan serve` atiende una petición a la vez y las pruebas quedaban detrás de la cola de la pantalla anterior: `esperarApiLibre` en `e2e/apoyo.ts`, esperas de 30 s y 1 reintento en `playwright.config.ts`.
+- Resultado sobre base recién sembrada: **9 de 9 aprobadas en 8.5 min, sin reintentos**; CP-E2E-03 sigue pendiente. Documentación actualizada (pruebas-frontend.md, casos, plan, índice y README: 388 pruebas automatizadas).
+
+### 1 dic 2026 · Defectos de diseño del técnico y de Mi perfil
+- Pedido del usuario: corregir tres defectos que reportó con capturas.
+- **Línea del stepper (Banco de trabajo):** la línea entre etapas se pintaba encima del círculo siguiente. Ahora va de centro a centro con `z-index: 0` y el círculo (`.paso__marca`) con `z-index: 1`, así queda por detrás.
+- **Doble barra de desplazamiento al subir una foto:** el `input type="file"` oculto (`.oculto`, `position: absolute`) no tenía un padre posicionado, así que se ubicaba respecto a la página y no lo recortaba el `main` que se desplaza. Al moverse las miniaturas estiraba el documento: salía una segunda barra y un espacio en blanco abajo. Arreglo de raíz: `.sistema__contenido` con `position: relative` (cubre todos los `.oculto` del sistema) y `.agregar` de `FotosOrden` también.
+- **Pregunta secreta:** el `<select>` sin estilo se cambió por `SelectorPreguntaComponent` (`compartido/selector-pregunta`): 6 tarjetas con ícono (`assets/preguntas/`), radio a la derecha y estado elegido en el color primario; 2 columnas en escritorio y 1 en celular. Usa radios nativos (flechas del teclado y lector de pantalla) y funciona con `formControlName` o `[(valor)]`. Se usa en Mi perfil, Crea tu contraseña (personal) y Crear contraseña del portal. CP-REC-07 ahora elige la pregunta con `getByRole('radio')`.
+- Verificado:
+  - técnico con una orden en diagnóstico (OS-2026-00001): al subir una foto el documento queda en 768 px de alto (antes 769: segunda barra) y solo se desplaza el contenido; la línea pasa por detrás de los círculos
+  - Mi perfil: elegir “¿En qué ciudad naciste?”, respuesta y contraseña → “Pregunta secreta guardada”; a 375 px una columna sin desbordarse
+  - `ng build` sin errores (mismo aviso de tamaño, 511.2 kB); `ng test` 66 de 66

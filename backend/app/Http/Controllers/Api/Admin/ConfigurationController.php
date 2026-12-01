@@ -12,6 +12,7 @@ use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -131,23 +132,57 @@ class ConfigurationController extends Controller
         ]);
     }
 
-    /** PUT /cash-registers/{cashRegister} — AD9.2 */
+    /** POST /cash-registers — AD9.2 dar de alta una caja nueva */
+    public function storeCashRegister(Request $request): JsonResponse
+    {
+        $data = $request->validate($this->cashRegisterRules(null, true), [], self::CASH_REGISTER_ATTRIBUTES);
+
+        $cashRegister = CashRegister::create($data + ['is_active' => true]);
+        $this->audit->log('settings', 'cash_register_created', "Alta de la caja {$cashRegister->name}", $request->user()->id, 'cash_registers', $cashRegister->id, null, $cashRegister->only(array_keys($data)));
+
+        return response()->json(['message' => 'Caja agregada.', 'data' => $cashRegister->fresh()], 201);
+    }
+
+    /** PUT /cash-registers/{cashRegister} — AD9.2 editar, activar o desactivar una caja */
     public function cashRegister(Request $request, CashRegister $cashRegister): JsonResponse
     {
-        $data = $request->validate([
-            'name' => ['sometimes', 'string', 'max:50'],
-            'location' => ['nullable', 'string', 'max:100'],
-            'default_opening_amount' => ['sometimes', 'numeric', 'min:0', 'max:999999.99'],
-            'shifts' => ['nullable', 'string', 'max:100'],
-            'terminal' => ['nullable', 'string', 'max:100'],
-            'is_active' => ['sometimes', 'boolean'],
-        ], [], ['name' => 'nombre', 'default_opening_amount' => 'fondo inicial']);
+        $data = $request->validate($this->cashRegisterRules($cashRegister->id, false), [], self::CASH_REGISTER_ATTRIBUTES);
+
+        // Una caja con turno abierto no se desactiva: primero la cajera hace su corte
+        if (($data['is_active'] ?? true) === false && $cashRegister->is_active) {
+            $open = $cashRegister->cashShifts()->with('user:id,name')->where('status', 'open')->first();
+            if ($open) {
+                throw ValidationException::withMessages([
+                    'is_active' => "La {$cashRegister->name} tiene un turno abierto por {$open->user->name}. Debe hacer su corte antes de desactivarla.",
+                ]);
+            }
+        }
 
         $before = $cashRegister->only(array_keys($data));
         $cashRegister->update($data);
         $this->audit->log('settings', 'cash_register_saved', "Caja {$cashRegister->name}", $request->user()->id, 'cash_registers', $cashRegister->id, $before, $cashRegister->only(array_keys($data)));
 
         return response()->json(['message' => 'Caja guardada.', 'data' => $cashRegister->fresh()]);
+    }
+
+    private const CASH_REGISTER_ATTRIBUTES = [
+        'name' => 'nombre', 'location' => 'ubicación', 'default_opening_amount' => 'fondo inicial',
+        'shifts' => 'turnos', 'terminal' => 'terminal',
+    ];
+
+    /** Reglas de una caja; los límites son los de la tabla cash_registers. */
+    private function cashRegisterRules(?int $ignoreId, bool $creating): array
+    {
+        $required = $creating ? 'required' : 'sometimes';
+
+        return [
+            'name' => [$required, 'string', 'max:40', Rule::unique('cash_registers', 'name')->ignore($ignoreId)],
+            'location' => ['nullable', 'string', 'max:80'],
+            'default_opening_amount' => [$required, 'numeric', 'min:0', 'max:999999.99'],
+            'shifts' => ['nullable', 'string', 'max:60'],
+            'terminal' => ['nullable', 'string', 'max:60'],
+            'is_active' => ['sometimes', 'boolean'],
+        ];
     }
 
     /** PUT /message-templates/{code} — AD9.6 mensajes automáticos */

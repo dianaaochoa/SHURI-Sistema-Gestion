@@ -224,6 +224,7 @@ Route::prefix('v1')->group(function () {
                 Route::put('labor-levels', [ConfigurationController::class, 'laborLevels']);
             });
             Route::middleware('permission:settings.edit')->group(function () {
+                Route::post('cash-registers', [ConfigurationController::class, 'storeCashRegister']);
                 Route::put('cash-registers/{cashRegister}', [ConfigurationController::class, 'cashRegister'])->whereNumber('cashRegister');
                 Route::put('message-templates/{code}', [ConfigurationController::class, 'messageTemplate']);
             });

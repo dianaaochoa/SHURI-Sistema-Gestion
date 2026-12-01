@@ -92,7 +92,7 @@ export function configuracionDeApi(r: ConfiguracionApi, base: Configuracion): Co
   const v = (k: string) => r.data[k]?.value;
   const clausulas = Array.isArray(v('receipt_clauses')) ? (v('receipt_clauses') as { title: string; text: string }[]).map((c) => ({ titulo: c.title, texto: c.text })) : base.clausulas;
   const cajas: CajaConfig[] = r.cash_registers.length
-    ? r.cash_registers.map((c) => ({ id: c.id, nombre: c.name, ubicacion: c.location ?? '', fondo: Number(c.default_opening_amount), turnos: c.shifts ?? '', terminal: c.terminal ?? '' }))
+    ? r.cash_registers.map((c) => ({ id: c.id, nombre: c.name, ubicacion: c.location ?? '', fondo: Number(c.default_opening_amount), turnos: c.shifts ?? '', terminal: c.terminal ?? '', activa: !!c.is_active }))
     : base.cajas;
   const mensajes: MensajeAuto[] = r.message_templates.length
     ? r.message_templates.map((m) => ({

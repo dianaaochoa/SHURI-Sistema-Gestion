@@ -97,13 +97,8 @@
       }
 
       <div class="campo">
-        <label class="campo__etiqueta" for="perfil-pregunta">Pregunta</label>
-        <select id="perfil-pregunta" class="campo__input campo__select" [class.campo__control--error]="errorDePregunta('pregunta')" [value]="pregunta()" (change)="escribirPregunta('pregunta', $any($event.target).value)">
-          <option value="" disabled [selected]="!pregunta()">Selecciona una pregunta</option>
-          @for (p of preguntas(); track p.clave) {
-            <option [value]="p.clave" [selected]="p.clave === pregunta()">{{ p.texto }}</option>
-          }
-        </select>
+        <span class="campo__etiqueta" id="perfil-pregunta-etiqueta">Elige una pregunta</span>
+        <app-selector-pregunta id="perfil-pregunta" etiquetaId="perfil-pregunta-etiqueta" [preguntas]="preguntas()" [error]="!!errorDePregunta('pregunta')" [valor]="pregunta()" (valorChange)="escribirPregunta('pregunta', $event)" />
         @if (errorDePregunta('pregunta'); as e) { <p class="campo__error">{{ e }}</p> }
       </div>
 
