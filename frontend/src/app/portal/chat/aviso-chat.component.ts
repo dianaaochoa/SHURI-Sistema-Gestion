@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { NEGOCIO } from '../../cajera/documentos/documentos.service';
-import { ChatPortalService } from './chat-portal.service';
+import { ChatPortalService, inicialesDe } from './chat-portal.service';
 import { PortalService } from '../portal.service';
 
 /** P5.4 · Aviso arriba cuando el jefe contestó y el cliente aún no abre su chat. */
@@ -13,9 +12,9 @@ import { PortalService } from '../portal.service';
     @if (aviso(); as a) {
       <div class="aviso-chat" role="status">
         <a class="aviso-chat__enlace" [routerLink]="a.ruta">
-          <span class="avatar" aria-hidden="true">{{ iniciales }}</span>
+          <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
           <span class="texto">
-            <strong>{{ jefe }} · Jefe de técnicos</strong>
+            <strong>{{ jefe() === 'Jefe de técnicos' ? jefe() : jefe() + ' · Jefe de técnicos' }}</strong>
             <span class="mensaje">{{ a.texto }}</span>
             <small>{{ a.cuando }} · Toca para responder</small>
           </span>
@@ -39,8 +38,9 @@ export class AvisoChatComponent {
   private readonly portal = inject(PortalService);
   private readonly chat = inject(ChatPortalService);
 
-  protected readonly jefe = NEGOCIO.encargado;
-  protected readonly iniciales = NEGOCIO.encargado.split(' ').map((p) => p[0]).join('').slice(0, 2);
+  /** El jefe de técnicos dado de alta (llega con la disponibilidad del chat). */
+  protected readonly jefe = this.chat.encargado;
+  protected readonly iniciales = computed(() => inicialesDe(this.jefe()));
   protected readonly ocultos = signal<string[]>([]);
 
   protected ocultar(clave: string): void {

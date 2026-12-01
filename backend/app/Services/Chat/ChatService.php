@@ -153,17 +153,23 @@ class ChatService
      * ¿Hay alguien que conteste el chat ahora? Si nadie está disponible,
      * devuelve el aviso que dejó el jefe para mostrarlo en el portal.
      *
-     * @return array{available: bool, message: ?string, until: ?string}
+     * `name` es quien atiende el chat como lo ve el cliente: el jefe de técnicos dado de alta
+     * (el disponible primero); si no hay jefe, quien tenga el permiso de responder.
+     *
+     * @return array{available: bool, message: ?string, until: ?string, name: ?string}
      */
     public function availability(): array
     {
         $repliers = $this->repliers();
+        $isAvailable = fn (User $u) => $u->chat_available || ($u->unavailable_until && $u->unavailable_until->isPast());
 
-        $available = $repliers->first(fn (User $u) => $u->chat_available
-            || ($u->unavailable_until && $u->unavailable_until->isPast()));
+        $heads = $repliers->filter(fn (User $u) => $u->role?->slug === 'head_technician');
+        $attendant = ($heads->first($isAvailable) ?? $heads->first() ?? $repliers->first($isAvailable) ?? $repliers->first())?->name;
+
+        $available = $repliers->first($isAvailable);
 
         if ($available || $repliers->isEmpty()) {
-            return ['available' => true, 'message' => null, 'until' => null];
+            return ['available' => true, 'message' => null, 'until' => null, 'name' => $attendant];
         }
 
         $away = $repliers->sortByDesc('unavailable_until')->first();
@@ -172,14 +178,17 @@ class ChatService
             'available' => false,
             'message' => $away->unavailable_message ?: 'El jefe de técnicos no está disponible hoy. Te responderemos en cuanto regrese.',
             'until' => $away->unavailable_until?->toIso8601String(),
+            'name' => $attendant,
         ];
     }
 
     /** Quienes contestan el chat (permiso chat.reply). */
     private function repliers(): Collection
     {
-        return User::where('is_active', true)
+        return User::with('role')
+            ->where('is_active', true)
             ->whereHas('role.permissions', fn ($q) => $q->where('code', 'chat.reply'))
+            ->orderBy('id')
             ->get();
     }
 
