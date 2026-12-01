@@ -3,10 +3,12 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { AuthService } from '../acceso/auth.service';
+import { AuthService, TURNO_A_API, TURNO_DE_API, Turno as TurnoAsignado } from '../acceso/auth.service';
 import { mensajeDeError } from '../api/errores-api';
 
-export type NombreTurno = 'Matutino' | 'Vespertino';
+/** Matutino, Vespertino o Completo (el mismo turno que se asigna a la cajera en Usuarios). */
+export type NombreTurno = TurnoAsignado;
+export { TURNO_DE_API };
 
 export interface Turno {
   /** Id del turno en la API. */
@@ -98,8 +100,6 @@ interface CajaApi {
   abierto: { id: number; turno: NombreTurno; desde: string; fondo: number; cajeraId: number; cajera: string } | null;
 }
 
-export const TURNO_DE_API: Record<string, NombreTurno> = { morning: 'Matutino', evening: 'Vespertino', full_day: 'Matutino' };
-const TURNO_A_API: Record<NombreTurno, string> = { Matutino: 'morning', Vespertino: 'evening' };
 
 /** Los retiros llevan "motivo · comentario" en el campo reason de la API. */
 const SEPARADOR = ' · ';
@@ -130,6 +130,8 @@ export class CajaService {
 
   /** Cajas activas con su turno abierto (de quien sea). */
   private readonly registros = signal<CajaApi[]>([]);
+  /** Cajas activas con su turno abierto (si lo tienen): Configuración › Cajas muestra quién la tiene. */
+  readonly ocupacion = this.registros.asReadonly();
   /** Mi turno abierto, con su resumen y movimientos. */
   private readonly mio = signal<TurnoApi | null>(null);
   /** Fondo que cambió el administrador en Configuración › Cajas (AD9.2) mientras no se guarde en la API. */

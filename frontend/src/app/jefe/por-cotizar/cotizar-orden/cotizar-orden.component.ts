@@ -2,7 +2,8 @@ import { Component, OnInit, computed, inject, input, output, signal } from '@ang
 import { AuthService } from '../../../acceso/auth.service';
 import { ProductoInventario } from '../../../cajera/inventario/inventario.datos';
 import { InventarioService } from '../../../cajera/inventario/inventario.service';
-import { Concepto, Orden, OrdenesService } from '../../../cajera/ordenes/ordenes.service';
+import { Concepto, Orden, OrdenesService, evidenciasDe } from '../../../cajera/ordenes/ordenes.service';
+import { FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
 import { formatearDinero, formatearHora } from '../../../compartido/formato';
 import { atrasada, tiempoEn } from '../../etapas';
 import { ConfiguracionTallerService } from '../../configuracion/configuracion.service';
@@ -14,7 +15,7 @@ import { DatosEnvio, ResumenCotizacionComponent } from '../resumen-cotizacion/re
 @Component({
   selector: 'app-cotizar-orden',
   standalone: true,
-  imports: [AgregarRefaccionComponent, ResumenCotizacionComponent],
+  imports: [AgregarRefaccionComponent, ResumenCotizacionComponent, FotosOrdenComponent],
   templateUrl: './cotizar-orden.component.html',
   styleUrl: './cotizar-orden.component.css',
 })
@@ -25,6 +26,8 @@ export class CotizarOrdenComponent implements OnInit {
   private readonly configuracion = inject(ConfiguracionTallerService);
 
   readonly orden = input.required<Orden>();
+  /** Fotos del diagnóstico del técnico y, después, las de recepción en caja. */
+  protected readonly fotos = computed(() => [...evidenciasDe(this.orden(), 'diagnostico'), ...(this.orden().fotos ?? [])]);
   readonly volver = output<void>();
   readonly enviado = output<string>();
   readonly regresar = output<void>();

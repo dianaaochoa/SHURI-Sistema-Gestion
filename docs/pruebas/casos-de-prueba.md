@@ -2,7 +2,7 @@
 
 Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizado indica la prueba que lo ejecuta (`archivo › prueba` o `archivo::prueba`), dentro de `backend/tests/`, y se vuelve a ejecutar en cada Pull Request con GitHub Actions.
 
-**Última ejecución:** 29 de noviembre de 2026 · `php artisan test` → **313 pruebas aprobadas (1,775 verificaciones)** · `ng build` sin errores · `ng test` 1 de 1.
+**Última ejecución:** 29 de noviembre de 2026 · `php artisan test` → **313 pruebas aprobadas (1,775 verificaciones)** · `ng build` sin errores · `ng test` 1 de 1. **30 de noviembre y 1 de diciembre:** `ng test` 66 de 66 y Playwright 9 de 9 (Félix, [pruebas-frontend.md](pruebas-frontend.md)).
 
 **Estados:** ✅ Aprobado · ❌ Fallido · ⏸️ Bloqueado · ⏳ Pendiente (aún no ejecutado)
 
@@ -101,7 +101,7 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-MFA-04 | Código vencido | Código expirado | 1. Verificar | Rechazado | Rechazado | ✅ | `TwoFactorTest › expired_code_is_rejected` |
 | CP-MFA-05 | Reto anulado tras 5 códigos incorrectos | Reto pendiente | 1. Cinco códigos incorrectos | Reto anulado; hay que volver a iniciar sesión | Anulado | ✅ | `TwoFactorTest › challenge_is_burned_after_five_wrong_codes` |
 | CP-MFA-06 | Los códigos se guardan cifrados | — | 1. Revisar `two_factor_challenges` | Código y reto con hash, nunca en texto plano | Con hash | ✅ | `TwoFactorTest › code_and_challenge_are_stored_hashed` |
-| CP-MFA-07 | Pantalla de código MFA en el navegador | Frontend y API corriendo | 1. Entrar con `jefe`<br>2. Capturar el código del correo | Entra a su módulo | — | ⏳ | E2E pendiente (Playwright) |
+| CP-MFA-07 | Pantalla de código MFA en el navegador | Frontend y API corriendo | 1. Entrar con `jefe`<br>2. Capturar el código del correo | Entra a su módulo | Código incorrecto: "El código no es correcto. Te quedan 4 intento(s)."; el correcto entra a su inicio | ✅ | `e2e/acceso.spec.ts` · Playwright 1 dic ([pruebas-frontend.md](pruebas-frontend.md#23-resultado-con-playwright-1-dic-2026)) |
 
 ### 2.3 Multisesión
 
@@ -112,7 +112,7 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-SES-03 | No se puede cerrar la sesión de otra persona | Sesión de otro usuario | 1. Intentar cerrarla | 404/403 | Denegado | ✅ | `SessionTest › user_cannot_close_someone_elses_session` |
 | CP-SES-04 | Cerrar todas las demás sesiones | Tres sesiones | 1. `DELETE /auth/sessions` | Solo queda la actual | Solo la actual | ✅ | `SessionTest › close_all_other_sessions_keeps_the_current_one` |
 | CP-SES-05 | El administrador cierra las sesiones de un empleado | Empleado con sesiones | 1. `DELETE /users/{id}/sessions` | Todas cerradas | Cerradas | ✅ | `SessionTest › admin_sees_and_closes_all_sessions_of_a_staff_member` |
-| CP-SES-06 | Pantalla "Mis sesiones" | Integración terminada | 1. Abrir Mi perfil → Sesiones<br>2. Cerrar otra sesión | La otra pestaña regresa al login | — | ⏳ | E2E pendiente |
+| CP-SES-06 | Pantalla "Mis sesiones" | Integración terminada | 1. Abrir Mi perfil → Sesiones<br>2. Cerrar otra sesión | La otra pestaña regresa al login | "Se cerró la sesión en web."; el token del otro equipo responde 401 | ✅ | `e2e/sesiones-y-recuperacion.spec.ts` · Playwright 1 dic |
 
 ### 2.4 Recuperación de contraseña
 
@@ -124,7 +124,7 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-REC-04 | La recuperación vence a los 15 minutos | Recuperación de hace 16 min | 1. Responder | Rechazada | Rechazada | ✅ | `PasswordRecoveryTest › recovery_expires_after_fifteen_minutes` |
 | CP-REC-05 | La contraseña temporal no se guarda en texto plano | — | 1. Revisar la BD | Solo hash | Solo hash | ✅ | `PasswordRecoveryTest › temporary_password_is_not_stored_in_plain_text` |
 | CP-REC-06 | El cliente recupera su acceso por correo | Cliente del portal | 1. Recuperar con su correo | Recibe contraseña temporal | Correcto | ✅ | `PasswordRecoveryTest › customer_recovers_portal_access_with_email` |
-| CP-REC-07 | Recuperación desde el navegador | Frontend integrado | 1. "Olvidé mi contraseña" → responder → crear contraseña | Entra con la nueva contraseña | — | ⏳ | E2E pendiente |
+| CP-REC-07 | Recuperación desde el navegador | Frontend integrado | 1. "Olvidé mi contraseña" → responder → crear contraseña | Entra con la nueva contraseña | Entra a `/tecnico/inicio`; la contraseña anterior responde 422. El enlace a la temporal no llena el usuario (BUG-24) | ✅ | `e2e/sesiones-y-recuperacion.spec.ts` · Playwright 1 dic |
 
 ### 2.5 Control de acceso y seguridad
 
@@ -140,7 +140,7 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-SEG-08 | Inyección SQL en búsquedas y login | — | 1. Enviar `' OR 1=1 --` en usuario y en la búsqueda de folios | Sin acceso ni error 500; consultas parametrizadas | — | ⏳ | Prueba pendiente (Brisa) |
 | CP-SEG-09 | XSS almacenado en campos de texto | — | 1. Guardar `<script>alert(1)</script>` en la falla reportada<br>2. Verla en el portal | Se muestra como texto, no se ejecuta | — | ⏳ | Prueba pendiente (Brisa + Félix) |
 | CP-SEG-10 | CSRF | API con token Bearer | 1. Petición desde otro origen sin token | 401; CORS solo permite el frontend | — | ⏳ | Prueba pendiente (Brisa) |
-| CP-SEG-11 | Rutas del frontend protegidas por rol | Frontend integrado | 1. Como cajera, escribir `/jefe/inicio` en la URL | Regresa a su inicio | — | ⏳ | E2E pendiente |
+| CP-SEG-11 | Rutas del frontend protegidas por rol | Frontend integrado | 1. Como cajera, escribir `/jefe/inicio` en la URL | Regresa a su inicio | Regresa a `/cajera/inicio` desde `/jefe/…` y `/administrador/…`; la API responde 403 con su token y 401 sin token | ✅ | `app.routes.spec.ts` (unitaria) · `e2e/acceso.spec.ts` · Playwright 1 dic |
 
 ### 2.6 Taller (MVP prioridades 1 y 2)
 
@@ -184,10 +184,10 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 
 | ID | Descripción | Precondiciones | Pasos | Resultado esperado | Resultado obtenido | Estado | Evidencia |
 |---|---|---|---|---|---|---|---|
-| CP-E2E-01 | Cada rol llega a su módulo | Frontend + API + BD | 1. Entrar con `admin`, `jefe`, `carlos` y `sofia` | Cada uno ve su inicio y su menú | — | ⏳ | Playwright (Félix) |
-| CP-E2E-02 | Venta completa desde el POS | Turno abierto | 1. Buscar producto → agregar → cobrar | Ticket y stock actualizado en la BD | — | ⏳ | Playwright |
-| CP-E2E-03 | Orden de principio a fin | Usuarios de prueba | 1. Cajera recibe → jefe asigna → técnico diagnostica → cliente aprueba en el portal | El estado se ve igual en los cuatro roles | — | ⏳ | Playwright |
-| CP-UI-01 | Diseño adaptativo (RNF-03) | — | 1. Revisar cada módulo en 360, 768, 1366 y 1920 px | Sin desbordes; igual a Figma | — | ⏳ | Revisión manual (Félix) |
+| CP-E2E-01 | Cada rol llega a su módulo | Frontend + API + BD | 1. Entrar con `admin`, `jefe`, `carlos` y `sofia` | Cada uno ve su inicio y su menú | Cada rol llega a su inicio con su menú (administrador con el súper usuario) | ✅ | `e2e/acceso.spec.ts` · Playwright 1 dic |
+| CP-E2E-02 | Venta completa desde el POS | Turno abierto | 1. Buscar producto → agregar → cobrar | Ticket y stock actualizado en la BD | Venta V-2026-00001 `paid` por $890.00 con su pago; stock de 6 a 5 | ✅ | `e2e/punto-de-venta.spec.ts` · Playwright 1 dic |
+| CP-E2E-03 | Orden de principio a fin | Usuarios de prueba | 1. Cajera recibe → jefe asigna → técnico diagnostica → cliente aprueba en el portal | El estado se ve igual en los cuatro roles | — | ⏳ | `e2e/orden-completa.spec.ts` (`test.fixme`, pasos escritos); cubierto por la prueba de API del flujo completo y CPM-01 a CPM-06 |
+| CP-UI-01 | Diseño adaptativo (RNF-03) | — | 1. Revisar cada módulo en 360, 768, 1366 y 1920 px | Sin desbordes; igual a Figma | Sin desbordes en 768, 1366 y 1920; a 360 px el punto de venta se desplaza 11 px (BUG-25) | ✅ | Revisión de Félix 30 nov ([pruebas-frontend.md §3](pruebas-frontend.md#3-diseño-adaptativo-cp-ui-01)) |
 | CP-UI-02 | Compilación del frontend | — | 1. `ng build` | Sin errores ni avisos | 0 errores, 0 avisos | ✅ | Ejecución del 29 nov sobre `e68f69c` |
 
 ---
@@ -256,23 +256,23 @@ Cada pantalla se probó en el navegador contra la API local, con el rol que la u
 | Sección | Casos | ✅ | ⏳ |
 |---|---|---|---|
 | 1. Casos principales (CP-01 a CP-33) | 33 | 33 | 0 |
-| 2. Casos detallados por módulo | 68 | 57 | 11 |
+| 2. Casos detallados por módulo | 68 | 64 | 4 |
 | 4. Pruebas manuales por rol (CPM-01 a CPM-06) | 6 | 6 | 0 |
-| **Total** | **107** | **96** | **11** |
+| **Total** | **107** | **103** | **4** |
 
 ### Detalle de la sección 2
 
 | Módulo | Casos | ✅ | ⏳ |
 |---|---|---|---|
 | Autenticación del personal | 9 | 9 | 0 |
-| MFA | 7 | 6 | 1 |
-| Multisesión | 6 | 5 | 1 |
-| Recuperación de contraseña | 7 | 6 | 1 |
-| Control de acceso y seguridad | 11 | 7 | 4 |
+| MFA | 7 | 7 | 0 |
+| Multisesión | 6 | 6 | 0 |
+| Recuperación de contraseña | 7 | 7 | 0 |
+| Control de acceso y seguridad | 11 | 8 | 3 |
 | Taller | 9 | 9 | 0 |
 | Caja, POS e inventario | 10 | 10 | 0 |
 | Portal y chat | 4 | 4 | 0 |
-| Interfaz y E2E | 5 | 1 | 4 |
-| **Total** | **68** | **57** | **11** |
+| Interfaz y E2E | 5 | 4 | 1 |
+| **Total** | **68** | **64** | **4** |
 
-Los 11 casos pendientes dependen de las pruebas E2E (Félix) y de las pruebas de seguridad faltantes (Brisa), según el calendario del [plan de pruebas](plan-de-pruebas.md#11-calendario).
+Quedan 4 casos pendientes: CP-E2E-03 (orden completa con Playwright, Félix) y CP-SEG-08, CP-SEG-09 y CP-SEG-10 (pruebas de seguridad de Brisa). Los casos E2E de Félix corren con Playwright desde el 1 de diciembre ([pruebas-frontend.md](pruebas-frontend.md)).

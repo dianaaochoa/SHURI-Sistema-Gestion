@@ -6,8 +6,12 @@
         <thead><tr><th>Caja</th><th class="ocultar-celular">Ubicación</th><th>Fondo inicial</th><th class="ocultar-celular">Turnos</th><th class="ocultar-celular">Terminal</th><th>Estado</th><th><span class="oculto">Acciones</span></th></tr></thead>
         <tbody>
           @for (f of filas(); track f.i) {
-            <tr>
-              <td><strong>{{ f.k.nombre }}</strong></td>
+            <tr [class.inactiva]="!f.k.activa">
+              @if (editando() === f.i) {
+                <td><input class="celda-input" aria-label="Nombre de la caja" maxlength="40" [value]="f.k.nombre" (input)="cambiarCaja(f.i, 'nombre', $any($event.target).value)" /></td>
+              } @else {
+                <td><strong>{{ f.k.nombre }}</strong></td>
+              }
               @if (editando() === f.i) {
                 <td class="ocultar-celular"><input class="celda-input" aria-label="Ubicación" maxlength="40" [value]="f.k.ubicacion" (input)="cambiarCaja(f.i, 'ubicacion', $any($event.target).value)" /></td>
                 <td><input class="celda-input" aria-label="Fondo inicial" type="number" min="0" step="100" [value]="f.k.fondo" (input)="cambiarCaja(f.i, 'fondo', $any($event.target).value)" /></td>
@@ -20,7 +24,20 @@
                 <td class="ocultar-celular">{{ f.k.terminal || '—' }}</td>
               }
               <td><span class="estado estado--{{ f.estado.tono }}">{{ f.estado.texto }}</span></td>
-              <td><button type="button" class="enlace-accion" (click)="editando.set(editando() === f.i ? null : f.i)">{{ editando() === f.i ? 'Listo' : 'Editar' }}</button></td>
+              <td>
+                <span class="acciones">
+                  @if (f.k.activa) {
+                    <button type="button" class="enlace-accion" (click)="editando.set(editando() === f.i ? null : f.i)">{{ editando() === f.i ? 'Listo' : 'Editar' }}</button>
+                  }
+                  @if (!f.k.id) {
+                    <button type="button" class="enlace-accion" (click)="quitarOActivar(f.i)">Quitar</button>
+                  } @else if (f.k.activa) {
+                    <button type="button" class="enlace-accion" [disabled]="f.ocupada" [title]="f.ocupada ? 'Tiene un turno abierto: la cajera debe hacer su corte primero' : 'Ya no aparecerá para abrir turno; sus cortes se conservan'" (click)="quitarOActivar(f.i)">Desactivar</button>
+                  } @else {
+                    <button type="button" class="enlace-accion" (click)="quitarOActivar(f.i)">Activar</button>
+                  }
+                </span>
+              </td>
             </tr>
           }
         </tbody>
@@ -74,5 +91,5 @@
     </section>
   </div>
 
-  <p class="aviso aviso--info"><span class="icono" style="--icono: url(assets/cajera/alert.svg)"></span>El fondo inicial es el que la cajera ve al abrir turno. Los retiros y pagos a proveedor se descuentan del efectivo esperado del corte.</p>
+  <p class="aviso aviso--info"><span class="icono" style="--icono: url(assets/cajera/alert.svg)"></span>El fondo inicial es el que la cajera ve al abrir turno. Los retiros y pagos a proveedor se descuentan del efectivo esperado del corte. Una caja con turno abierto no se puede abrir por otra cajera ni desactivar hasta que se haga su corte.</p>
 </div>

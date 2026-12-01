@@ -57,17 +57,10 @@ services:
         value: sync
       - key: SESSION_DRIVER
         value: array
+      # Correo por la API HTTP de Brevo: el plan gratuito de Render bloquea los puertos SMTP
       - key: MAIL_MAILER
-        value: smtp
-      - key: MAIL_HOST
-        value: smtp-relay.brevo.com
-      - key: MAIL_PORT
-        value: "587"
-      - key: MAIL_ENCRYPTION
-        value: tls
-      - key: MAIL_USERNAME
-        sync: false
-      - key: MAIL_PASSWORD
+        value: brevo
+      - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM_ADDRESS
         sync: false

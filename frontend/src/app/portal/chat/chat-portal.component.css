@@ -18,6 +18,7 @@
 .burbuja--mia { align-self: flex-end; border-color: var(--color-primario); background: var(--color-primario); color: var(--color-superficie); }
 .burbuja--mia small { text-align: right; color: rgba(255, 255, 255, 0.85); }
 .foto { display: flex; align-items: center; gap: 6px; }
+.foto-chat img { display: block; max-width: 100%; max-height: 240px; margin-bottom: 6px; border-radius: 8px; object-fit: cover; }
 .tarjeta-estado { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 80%; padding: 12px; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-superficie); font-size: 12px; }
 .tarjeta-estado__titulo { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--color-marino); }
 .tarjeta-estado__titulo .icono { color: var(--color-advertencia); }

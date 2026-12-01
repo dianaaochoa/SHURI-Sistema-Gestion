@@ -7,9 +7,31 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Pendiente para la siguiente versión
-- Pruebas unitarias del frontend ampliadas y pruebas E2E con Playwright.
-- Publicar el despliegue con HTTPS y registrar las direcciones definitivas.
-- Monitoreo (endpoint de salud) y manual de usuario.
+- Monitoreo con endpoint de salud y registro de la dirección definitiva del frontend.
+- Corregir los defectos abiertos BUG-22 (formato con Pint) y BUG-23 (tamaño del paquete inicial).
+
+## [0.5.0] - 2026-12-01
+
+Pruebas del frontend, manual de usuario, fotos de las órdenes guardadas en el servidor y ajustes de producción. PR #42, #43 y #45.
+
+### Agregado
+- **Pruebas del frontend** (PR #42, Félix): 66 pruebas unitarias con Karma y 9 pruebas E2E con Playwright (`docs/pruebas/pruebas-frontend.md`).
+- **Manual de usuario** por rol con capturas reales del sistema: cajera, jefe de técnicos, técnico, administrador y portal del cliente (PR #43, Diana, en `frontend/README.md` §6; Félix, en `docs/manual-de-usuario.md`).
+- **Fotos de las órdenes en el servidor** (PR #45, Brisa): las fotos de recepción y las del técnico se guardan en el backend y no solo en el navegador.
+- El jefe de técnicos envía **fotos del avance al cliente por el chat** del portal.
+- **Cajas** en configuración: alta, desactivación y estado real; el punto de venta preselecciona el turno y la caja asignados, y se agrega el turno completo.
+- **Correo por la API de Brevo** y seeders de producción: en producción solo se crea el súper usuario, y los usuarios de demostración quedan en `Database\Seeders\Pruebas`.
+- Ícono de SHURI en la pestaña del navegador.
+
+### Cambiado
+- Las órdenes de servicio se actualizan solas cada minuto.
+- Limpieza y mejoras de rendimiento del frontend.
+
+### Corregido
+- El jefe ve las fotos reales del técnico al cotizar, re-cotizar, confirmar sin reparación y dictaminar garantías.
+- Aviso cuando una foto no se guarda en el servidor.
+- El portal muestra el nombre real del jefe de técnicos en el chat.
+- Stepper del técnico, doble barra al subir fotos y selector de pregunta secreta.
 
 ## [0.4.0] - 2026-11-29
 
@@ -80,7 +102,8 @@ PR #3, #4 y #5 · Documentación de las Unidades 1 y 2, prototipo y modelo de da
 ### Agregado
 - Estructura inicial del proyecto con Laravel 10 y Angular 17.
 
-[Sin publicar]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.4.0...develop
+[Sin publicar]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.5.0...develop
+[0.5.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.1.0-sprint2...v0.2.0

@@ -36,7 +36,11 @@
         }
         @case ('foto') {
           <div class="burbuja burbuja--jefe burbuja--foto">
-            <span class="foto-vacia"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
+            @if (m.foto) {
+              <a class="foto-chat" [href]="m.foto" target="_blank" rel="noopener" aria-label="Ver la foto en grande"><img [src]="m.foto" alt="Foto del avance" /></a>
+            } @else {
+              <span class="foto-vacia"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
+            }
             <span>{{ m.texto }}</span>
             <small>{{ m.hora }} · {{ m.leido ? 'Leído' : 'Enviado' }}</small>
           </div>
@@ -51,5 +55,5 @@
     }
   </div>
 
-  <app-redactar [nombre]="nombre()" [puedeCompartir]="!!estado()" (enviar)="enviar($event)" (compartir)="compartirEstado()" (foto)="enviarFoto()" />
+  <app-redactar [nombre]="nombre()" [puedeCompartir]="!!estado()" (enviar)="enviar($event)" (compartir)="compartirEstado()" (foto)="enviarFoto($event)" />
 </section>

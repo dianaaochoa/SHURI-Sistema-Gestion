@@ -6,12 +6,15 @@ use App\Mail\OrderUpdateMail;
 use App\Models\Conversation;
 use App\Models\Customer;
 use App\Models\Message;
+use App\Models\OrderFile;
 use App\Models\QuickReply;
 use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Notifications\CustomerMessageNotification;
 use App\Services\MailService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
@@ -104,6 +107,45 @@ class ChatService
     }
 
     /**
+     * J11.4 Foto del avance: el jefe le manda al cliente una foto de su equipo. Solo va del taller
+     * al cliente (el portal no tiene cómo subir fotos). Se guarda como foto "progress" de la orden,
+     * visible para el cliente, y el mensaje apunta a ella en `data.photo_id`.
+     */
+    public function replyWithPhoto(Conversation $conversation, User $staff, UploadedFile $photo, ?string $caption): Message
+    {
+        if (! $conversation->service_order_id) {
+            throw ValidationException::withMessages(['photo' => 'Las fotos se envían en el chat de un equipo (con folio).']);
+        }
+
+        $message = DB::transaction(function () use ($conversation, $staff, $photo, $caption) {
+            $file = OrderFile::create([
+                'service_order_id' => $conversation->service_order_id,
+                'user_id' => $staff->id,
+                'type' => 'progress',
+                'path' => 'database',
+                'original_name' => mb_substr($photo->getClientOriginalName() ?: 'avance.jpg', 0, 150),
+                'mime_type' => $photo->getMimeType(),
+                'size_bytes' => $photo->getSize(),
+                'content' => $photo->get(),
+                'visible_to_customer' => true,
+            ]);
+
+            return Message::create([
+                'conversation_id' => $conversation->id,
+                'sender' => 'staff',
+                'user_id' => $staff->id,
+                'type' => 'photo',
+                'body' => filled($caption) ? trim($caption) : 'Foto del avance de tu equipo',
+                'data' => ['photo_id' => $file->id],
+            ]);
+        });
+
+        $this->notifyCustomer($conversation->load('customer', 'serviceOrder'), $staff, $message);
+
+        return $message;
+    }
+
+    /**
      * Mensajes de la conversación, del más viejo al más nuevo. Al leerlos se marcan
      * como leídos los del otro lado (es lo único que los triggers permiten actualizar).
      *
@@ -153,17 +195,23 @@ class ChatService
      * ¿Hay alguien que conteste el chat ahora? Si nadie está disponible,
      * devuelve el aviso que dejó el jefe para mostrarlo en el portal.
      *
-     * @return array{available: bool, message: ?string, until: ?string}
+     * `name` es quien atiende el chat como lo ve el cliente: el jefe de técnicos dado de alta
+     * (el disponible primero); si no hay jefe, quien tenga el permiso de responder.
+     *
+     * @return array{available: bool, message: ?string, until: ?string, name: ?string}
      */
     public function availability(): array
     {
         $repliers = $this->repliers();
+        $isAvailable = fn (User $u) => $u->chat_available || ($u->unavailable_until && $u->unavailable_until->isPast());
 
-        $available = $repliers->first(fn (User $u) => $u->chat_available
-            || ($u->unavailable_until && $u->unavailable_until->isPast()));
+        $heads = $repliers->filter(fn (User $u) => $u->role?->slug === 'head_technician');
+        $attendant = ($heads->first($isAvailable) ?? $heads->first() ?? $repliers->first($isAvailable) ?? $repliers->first())?->name;
+
+        $available = $repliers->first($isAvailable);
 
         if ($available || $repliers->isEmpty()) {
-            return ['available' => true, 'message' => null, 'until' => null];
+            return ['available' => true, 'message' => null, 'until' => null, 'name' => $attendant];
         }
 
         $away = $repliers->sortByDesc('unavailable_until')->first();
@@ -172,14 +220,17 @@ class ChatService
             'available' => false,
             'message' => $away->unavailable_message ?: 'El jefe de técnicos no está disponible hoy. Te responderemos en cuanto regrese.',
             'until' => $away->unavailable_until?->toIso8601String(),
+            'name' => $attendant,
         ];
     }
 
     /** Quienes contestan el chat (permiso chat.reply). */
     private function repliers(): Collection
     {
-        return User::where('is_active', true)
+        return User::with('role')
+            ->where('is_active', true)
             ->whereHas('role.permissions', fn ($q) => $q->where('code', 'chat.reply'))
+            ->orderBy('id')
             ->get();
     }
 

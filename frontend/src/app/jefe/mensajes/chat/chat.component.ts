@@ -76,8 +76,9 @@ export class ChatComponent {
     if (e) this.mostrar(this.servicio.enviar(this.conversacion().folio, { de: 'estado', texto: e.texto, tono: e.tono }));
   }
 
-  protected enviarFoto(): void {
-    this.mostrar(this.servicio.enviar(this.conversacion().folio, { de: 'foto', texto: 'Foto del avance' }));
+  /** J11.4 · Foto del avance para el cliente (el texto escrito va como pie de foto). */
+  protected enviarFoto(e: { foto: { url: string; nombre: string }; pie: string }): void {
+    this.mostrar(this.servicio.enviarFoto(this.conversacion().folio, e.foto, e.pie));
   }
 }
 

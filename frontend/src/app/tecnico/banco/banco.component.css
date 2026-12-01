@@ -14,11 +14,12 @@ h1 { font-size: 26px; font-weight: 700; color: var(--color-marino); }
 
 .pasos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 12px 16px; border: 1px solid var(--color-borde); border-radius: 8px; background: var(--color-superficie); list-style: none; }
 .paso { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--color-texto-tenue); }
-.paso::before { content: ''; position: absolute; top: 10px; left: -50%; right: 50%; height: 2px; background: var(--color-borde); }
+/* La línea va de centro a centro por detrás de los círculos (el círculo anterior se pinta antes en el DOM: va con z-index). */
+.paso::before { content: ''; position: absolute; z-index: 0; top: 10px; left: -50%; right: 50%; height: 2px; background: var(--color-borde); }
 .paso:first-child::before { display: none; }
 .paso--hecho::before, .paso--actual::before { background: var(--color-exito); }
 .paso--error::before { background: var(--color-peligro); }
-.paso__marca { position: relative; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--color-borde); border-radius: 999px; background: var(--color-superficie); font-size: 10px; font-weight: 600; }
+.paso__marca { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--color-borde); border-radius: 999px; background: var(--color-superficie); font-size: 10px; font-weight: 600; }
 .paso__marca .icono { width: 12px; height: 12px; }
 .paso--hecho .paso__marca { border-color: var(--color-exito); background: var(--color-exito); color: var(--color-superficie); }
 .paso--actual { font-weight: 600; color: var(--color-primario); }

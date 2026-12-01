@@ -15,7 +15,7 @@ class OrderRepository implements OrderRepositoryInterface
      * Relaciones que necesita toda pantalla de órdenes (evita consultas N+1): además de los datos
      * básicos, la bitácora, el último presupuesto, la garantía y quién la entregó (C4, C6, J2).
      */
-    private const WITH = ['status', 'customer', 'device', 'technician', 'receivedBy', 'deliveredBy', 'orderLogs.user', 'quotes.quoteItems', 'warranties', 'orderTimeLogs'];
+    private const WITH = ['status', 'customer', 'device', 'technician', 'receivedBy', 'deliveredBy', 'orderLogs.user', 'quotes.quoteItems', 'warranties', 'orderTimeLogs', 'photos'];
 
     public function create(array $attributes): ServiceOrder
     {

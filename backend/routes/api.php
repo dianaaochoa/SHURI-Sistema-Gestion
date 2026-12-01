@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\Pos\SaleReturnController;
 use App\Http\Controllers\Api\Purchasing\PurchasingController;
 use App\Http\Controllers\Api\Workshop\AssignmentController;
 use App\Http\Controllers\Api\Workshop\CustomerController;
+use App\Http\Controllers\Api\Workshop\OrderFileController;
 use App\Http\Controllers\Api\Workshop\PartRequestController;
 use App\Http\Controllers\Api\Workshop\QuoteController;
 use App\Http\Controllers\Api\Workshop\ServiceOrderController;
@@ -54,6 +55,10 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::get('security-questions', [PasswordRecoveryController::class, 'questions']);
+
+    // Foto de una orden: enlace firmado y con vencimiento (la etiqueta <img> no manda el token)
+    Route::get('order-photos/{photo}/content', [OrderFileController::class, 'content'])
+        ->whereNumber('photo')->middleware('signed')->name('order-photos.content');
 
     // Personal
     Route::middleware(['auth:sanctum', 'actor:staff'])->group(function () {
@@ -106,6 +111,12 @@ Route::prefix('v1')->group(function () {
             });
             Route::post('service-orders/{folio}/notes', [AssignmentController::class, 'note'])->middleware('permission:orders.assign,orders.repair');
 
+            // ── Fotos de la orden: recepción (caja) y evidencias (técnico, jefe) ──
+            Route::middleware('permission:orders.receive,orders.assign,orders.quote,orders.repair')->group(function () {
+                Route::post('service-orders/{folio}/photos', [OrderFileController::class, 'store']);
+                Route::delete('order-photos/{photo}', [OrderFileController::class, 'destroy'])->whereNumber('photo');
+            });
+
             // ── Taller: banco de trabajo del técnico (T2, T3 · RF-05) ──
             Route::middleware('permission:orders.repair')->prefix('my/orders')->group(function () {
                 Route::get('/', [WorkbenchController::class, 'index']);
@@ -147,6 +158,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('conversations', [ConversationController::class, 'index']);
                 Route::get('conversations/{conversation}/messages', [ConversationController::class, 'messages'])->whereNumber('conversation');
                 Route::post('conversations/{conversation}/messages', [ConversationController::class, 'reply'])->whereNumber('conversation');
+                Route::post('conversations/{conversation}/photos', [ConversationController::class, 'photo'])->whereNumber('conversation');
                 Route::post('conversations/{conversation}/close', [ConversationController::class, 'close'])->whereNumber('conversation');
                 Route::get('quick-replies', [ConversationController::class, 'quickReplies']);
                 Route::put('chat/availability', [ConversationController::class, 'availability']);
@@ -224,6 +236,7 @@ Route::prefix('v1')->group(function () {
                 Route::put('labor-levels', [ConfigurationController::class, 'laborLevels']);
             });
             Route::middleware('permission:settings.edit')->group(function () {
+                Route::post('cash-registers', [ConfigurationController::class, 'storeCashRegister']);
                 Route::put('cash-registers/{cashRegister}', [ConfigurationController::class, 'cashRegister'])->whereNumber('cashRegister');
                 Route::put('message-templates/{code}', [ConfigurationController::class, 'messageTemplate']);
             });

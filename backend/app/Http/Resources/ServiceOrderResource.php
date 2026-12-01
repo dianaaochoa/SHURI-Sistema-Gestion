@@ -2,6 +2,8 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Controllers\Api\Workshop\OrderFileController;
+use App\Models\OrderFile;
 use App\Models\ServiceOrder;
 use App\Models\User;
 use App\Services\Workshop\ServiceOrderService;
@@ -141,6 +143,8 @@ class ServiceOrderResource extends JsonResource
                 ];
             }),
             // Bitácora: lo que vio el cliente y las notas internas, en orden
+            // Fotos de recepción y del técnico; `url` es un enlace firmado (la etiqueta <img> no manda el token)
+            'photos' => $this->whenLoaded('photos', fn () => $this->photos->map(fn (OrderFile $f) => OrderFileController::present($f))->values()->all()),
             'logs' => $this->whenLoaded('orderLogs', fn () => $this->orderLogs->sortBy('id')->map(fn ($l) => [
                 'type' => $l->type,
                 'description' => $l->description,

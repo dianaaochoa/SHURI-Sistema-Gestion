@@ -2,9 +2,8 @@ import { AfterViewChecked, Component, ElementRef, OnDestroy, computed, effect, i
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { NEGOCIO } from '../../cajera/documentos/documentos.service';
 import { REGLAS_TALLER } from '../../compartido/reglas-taller';
-import { ChatPortalService } from './chat-portal.service';
+import { ChatPortalService, inicialesDe } from './chat-portal.service';
 import { ESTADO_PORTAL, PortalService } from '../portal.service';
 
 const DIA = 86_400_000;
@@ -47,9 +46,11 @@ export class ChatPortalComponent implements AfterViewChecked, OnDestroy {
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
   private ultimoLargo = 0;
 
-  protected readonly jefe = NEGOCIO.encargado;
-  protected readonly iniciales = NEGOCIO.encargado.split(' ').map((p) => p[0]).join('').slice(0, 2);
-  protected readonly primerNombre = NEGOCIO.encargado.split(' ')[0];
+  /** El jefe de técnicos dado de alta (llega con la disponibilidad del chat). */
+  protected readonly jefe = this.chat.encargado;
+  protected readonly iniciales = computed(() => inicialesDe(this.jefe()));
+  /** "Pao te responderá…"; sin nombre: "El jefe de técnicos te responderá…" */
+  protected readonly primerNombre = computed(() => (this.jefe() === 'Jefe de técnicos' ? 'El jefe de técnicos' : this.jefe().split(' ')[0]));
   protected readonly preguntas = PREGUNTAS;
   protected readonly texto = signal('');
   protected readonly horario = enHorario();
@@ -70,12 +71,12 @@ export class ChatPortalComponent implements AfterViewChecked, OnDestroy {
     const o = this.orden();
     const mensajes = o ? (this.chat.de(o.folio)?.mensajes ?? []) : [];
     if (!mensajes.length) return [];
-    const grupos: { dia: string; mensajes: { de: string; texto: string; hora: string; estado: string; tono?: string }[] }[] = [];
+    const grupos: { dia: string; mensajes: { de: string; texto: string; hora: string; estado: string; tono?: string; foto?: string }[] }[] = [];
     mensajes.forEach((m, i) => {
       const dia = etiquetaDia(m.fecha);
       if (grupos.at(-1)?.dia !== dia) grupos.push({ dia, mensajes: [] });
       const contestado = mensajes.slice(i + 1).some((x) => x.de !== 'cliente');
-      grupos.at(-1)!.mensajes.push({ de: m.de, texto: m.texto, hora: hora(m.fecha), estado: m.de === 'cliente' ? (contestado ? 'Leído' : 'Enviado') : '', tono: m.tono });
+      grupos.at(-1)!.mensajes.push({ de: m.de, texto: m.texto, hora: hora(m.fecha), estado: m.de === 'cliente' ? (contestado ? 'Leído' : 'Enviado') : '', tono: m.tono, foto: m.foto });
     });
     return grupos;
   });
@@ -107,12 +108,5 @@ export class ChatPortalComponent implements AfterViewChecked, OnDestroy {
     if (!o || !t) return;
     this.chat.escribir(o.folio, t);
     this.texto.set('');
-  }
-
-  /** La foto la recibirá la API; aquí se avisa al jefe con su nombre. */
-  protected foto(input: HTMLInputElement): void {
-    const f = input.files?.[0];
-    input.value = '';
-    if (f && f.type.startsWith('image/')) this.enviar(`Foto adjunta: ${f.name}`);
   }
 }

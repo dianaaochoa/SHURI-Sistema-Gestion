@@ -49,9 +49,9 @@
 | **Integración API ↔ BD** | Cada endpoint contra una base MySQL real (`shuri_test`): validaciones, transacciones, triggers, vistas, permisos y respuestas JSON | PHPUnit + `RefreshDatabase` | `backend/tests/Feature/` | 307 | Brisa |
 | **Funcionales de flujo completo** | Recorridos de varios pasos y roles en una sola prueba, como `full_mvp_flow_from_reception_to_the_customer_portal` | PHPUnit | `backend/tests/Feature/Portal/` | Incluidas | Brisa |
 | **Seguridad** | Autenticación, autorización por rol, MFA, tokens, sesiones, fuerza bruta, inyección, XSS, CSRF y cabeceras HTTP | PHPUnit + revisión guiada por OWASP | `tests/Feature/Auth`, `tests/Feature/Security` · [pruebas-de-seguridad.md](pruebas-de-seguridad.md) | Incluidas | Brisa (Diana revisa) |
-| **Unitarias (frontend)** | Servicios, guards, interceptor y componentes de Angular | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` | 1 | Félix |
+| **Unitarias (frontend)** | Servicios, guards, interceptor y componentes de Angular | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` | 66 | Félix |
 | **Compilación del frontend** | Tipos de TypeScript y plantillas estrictas (`strictTemplates`) de las 49 pantallas | `ng build --configuration production` | — | En cada CI | Automático |
-| **Funcionales / E2E** | Flujos completos desde el navegador: frontend + API + BD | Playwright | `frontend/e2e/` | ⏳ Pendiente | Félix |
+| **Funcionales / E2E** | Flujos completos desde el navegador: frontend + API + BD | Playwright | `frontend/e2e/` | 10 (9 ✅ + 1 pendiente) | Félix |
 | **Manuales de integración** | Cada pantalla contra la API real con cada rol | Navegador + API local | [casos-de-prueba.md §4](casos-de-prueba.md#4-pruebas-manuales-de-integración-frontend--backend) | 6 (CPM) | Brisa |
 | **Regresión** | Que lo que ya funcionaba siga funcionando | Toda la suite | GitHub Actions | En cada PR | Automático |
 | **Usabilidad y diseño** | Fidelidad con Figma y diseño adaptativo | Revisión manual en 360, 768, 1366 y 1920 px | Casos `CP-UI-xx` | — | Félix (Diana valida) |
@@ -189,8 +189,8 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 | Plan de pruebas, casos de prueba y registro de defectos | Diana, Brisa | 24 nov ✅ |
 | GitHub Actions (backend + frontend) | Brisa | 24 nov ✅ |
 | Pruebas de seguridad documentadas (OWASP) | Brisa | 24 nov ✅ |
-| Pruebas unitarias del frontend | Félix | 2 dic |
-| Pruebas E2E con Playwright | Félix | 4 dic |
+| Pruebas unitarias del frontend | Félix | 2 dic ✅ (30 nov, 66 pruebas) |
+| Pruebas E2E con Playwright | Félix | 4 dic ✅ (1 dic, 9 de 9; CP-E2E-03 pendiente) |
 | Despliegue en producción con HTTPS | Brisa | 3 dic |
 | Ejecución completa, reporte de cobertura y liberación `v1.0.0` | Todo el equipo | 5 dic |
 

@@ -58,7 +58,7 @@
           <div class="campo__control campo__control--40">
             <select id="turno" class="campo__input campo__select" [(ngModel)]="turnoElegido">
               @for (turno of turnos; track turno) {
-                <option [value]="turno">{{ turno }} · {{ fecha }}</option>
+                <option [value]="turno">{{ turno }}{{ turno === turnoAsignado ? ' (tu turno)' : '' }} · {{ fecha }}</option>
               }
             </select>
             <img src="assets/cajera/chev-d.svg" width="16" height="16" alt="" />

@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
-import { diasGarantia, Orden } from '../../../cajera/ordenes/ordenes.service';
+import { diasGarantia, evidenciasDe, Orden } from '../../../cajera/ordenes/ordenes.service';
+import { FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
 import { formatearDinero, formatearHora } from '../../../compartido/formato';
 import { diaMes } from '../../por-cotizar/existencia';
 import { diasUsados, etapaGarantia, venceGarantia } from '../garantia';
@@ -9,12 +10,14 @@ import { TuDictamenComponent } from '../tu-dictamen/tu-dictamen.component';
 @Component({
   selector: 'app-dictamen-garantia',
   standalone: true,
-  imports: [TuDictamenComponent],
+  imports: [TuDictamenComponent, FotosOrdenComponent],
   templateUrl: './dictamen-garantia.component.html',
   styleUrl: './dictamen-garantia.component.css',
 })
 export class DictamenGarantiaComponent {
   readonly orden = input.required<Orden>();
+  /** Fotos de la revisión de garantía que tomó el técnico. */
+  protected readonly fotos = computed(() => evidenciasDe(this.orden(), 'garantia'));
   readonly volver = output<void>();
   readonly publicado = output<string>();
 

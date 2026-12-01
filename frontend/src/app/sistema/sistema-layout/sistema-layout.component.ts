@@ -83,7 +83,8 @@ import { PanelNotificacionesComponent } from '../panel-notificaciones/panel-noti
   styles: `
     .sistema { display: flex; height: 100vh; overflow: hidden; }
     .sistema__columna { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-    .sistema__contenido { flex: 1; padding: 24px; overflow-y: auto; }
+    /* position: relative → lo que va en position: absolute sin padre posicionado (inputs ocultos .oculto) queda dentro del área que se desplaza y no estira la página. */
+    .sistema__contenido { position: relative; flex: 1; padding: 24px; overflow-y: auto; }
     .sistema__fondo { position: fixed; inset: 0; z-index: 15; background: rgba(23, 55, 78, 0.4); }
     .sistema__fondo--claro { z-index: 25; background: transparent; }
     .barra-movil { display: none; }

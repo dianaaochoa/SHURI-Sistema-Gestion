@@ -1,7 +1,8 @@
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { AuthService } from '../../../acceso/auth.service';
 import { InventarioService } from '../../../cajera/inventario/inventario.service';
-import { Concepto, Orden, OrdenesService, importeConceptos } from '../../../cajera/ordenes/ordenes.service';
+import { Concepto, Orden, OrdenesService, evidenciasDe, importeConceptos } from '../../../cajera/ordenes/ordenes.service';
+import { FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
 import { formatearDinero } from '../../../compartido/formato';
 import { ConfiguracionTallerService } from '../../configuracion/configuracion.service';
 import { diaMes, existencia } from '../existencia';
@@ -10,6 +11,7 @@ import { diaMes, existencia } from '../existencia';
 @Component({
   selector: 'app-recotizacion',
   standalone: true,
+  imports: [FotosOrdenComponent],
   templateUrl: './recotizacion.component.html',
   styleUrl: './recotizacion.component.css',
 })
@@ -20,6 +22,8 @@ export class RecotizacionComponent implements OnInit {
   private readonly configuracion = inject(ConfiguracionTallerService);
 
   readonly orden = input.required<Orden>();
+  /** Fotos del daño adicional que tomó el técnico. */
+  protected readonly fotos = computed(() => evidenciasDe(this.orden(), 'adicional'));
   readonly cerrar = output<void>();
   readonly enviado = output<string>();
 

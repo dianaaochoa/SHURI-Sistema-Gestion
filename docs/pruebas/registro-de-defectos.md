@@ -15,13 +15,14 @@ Cada defecto nuevo se registra como **Issue** con la plantilla **🐞 Bug** y la
 | 🔴 Crítica | 0 | 0 | 0 |
 | 🟠 Alta | 8 | 8 | 0 |
 | 🟡 Media | 9 | 9 | 0 |
-| 🟢 Baja | 6 | 4 | 2 |
-| **Total** | **23** | **21** | **2** |
+| 🟢 Baja | 8 | 4 | 4 |
+| **Total** | **25** | **21** | **4** |
 
 | Grupo | Defectos | Registró |
 |---|---|---|
 | Repositorio, base de datos e integración de ramas | BUG-01 a BUG-09 | Diana (revisión de PR y ramas), Brisa y Félix |
 | Integración del frontend con la API (Sprint 4) | BUG-10 a BUG-23 | Brisa |
+| Pruebas del frontend: E2E y diseño adaptativo | BUG-24 y BUG-25 | Félix |
 
 ---
 
@@ -172,6 +173,15 @@ Cada defecto nuevo se registra como **Issue** con la plantilla **🐞 Bug** y la
 | BUG-21 | Configuración del proyecto | VS Code marcaba **2 errores en `tsconfig.json`** (`rootDir` y `moduleResolution=node10`). | 🟢 Baja | 1. Abrir `frontend/tsconfig.json` en VS Code. | El editor usa TypeScript 6, que pide `rootDir` explícito y declara obsoleto `moduleResolution: node`. | `rootDir: ./src` y `moduleResolution: bundler` (compatibles con TypeScript 5.4 del proyecto). | `ng build` en el CI | ✅ |
 | BUG-22 | Calidad de código | **Laravel Pint marca 55 archivos** existentes (modelos, migraciones y configuración) con detalles de formato. | 🟢 Baja | 1. `vendor/bin/pint --test`. | Archivos generados antes de usar Pint en el flujo de trabajo. | Pendiente: aplicar `vendor/bin/pint` en un commit de solo formato y después agregar `pint --test` al CI. | — | ⏳ |
 | BUG-23 | Rendimiento del frontend | El **paquete inicial pesa 598 kB**, sobre el presupuesto recomendado de 500 kB. *(29 nov: bajó a 510.7 kB con la limpieza de Félix, BUG-08.)* | 🟢 Baja | 1. `ng build`: aviso de presupuesto. | Servicios que se cargan al entrar (configuración, notificaciones). | Pendiente: cargar bajo demanda los servicios que solo usa un rol. No bloquea la compilación (el límite de error es 1 MB). | `ng build` en el CI | ⏳ |
+
+## 3. Pruebas del frontend (E2E y diseño adaptativo)
+
+Encontrados por Félix al ejecutar los casos E2E y CP-UI-01 ([pruebas-frontend.md](pruebas-frontend.md)) el 30 de noviembre de 2026.
+
+| ID | Módulo | Descripción | Severidad | Pasos para reproducir | Causa | Resolución | Prueba que lo cubre | Estado |
+|---|---|---|---|---|---|---|---|---|
+| BUG-24 | Recuperación (A.4) | El enlace **"Entrar con mi contraseña temporal"** abre `/iniciar-sesion?usuario=` vacío: no llena el usuario, como antes de conectar la API. | 🟢 Baja | 1. ¿Olvidaste tu contraseña? con `laura`. 2. Contestar la pregunta. 3. Pulsar "Entrar con mi contraseña temporal": el campo Usuario queda vacío. | Con la API, la pantalla ya no guarda el usuario recuperado y el enlace toma un valor vacío. | Pendiente: guardar el usuario escrito en el paso 1 y usarlo en el enlace. | CP-REC-07 (`e2e/sesiones-y-recuperacion.spec.ts`) | ⏳ |
+| BUG-25 | Punto de venta (C2) | A **360 px** la barra de búsqueda sale 16 px del área de contenido y la página se puede desplazar 11 px a los lados. | 🟢 Baja | 1. Entrar como cajera. 2. Abrir Punto de venta con el ancho en 360 px. 3. Medir `scrollWidth` del contenido (`.sistema__contenido`). | `header.barra` y `div.buscador` tienen un ancho mínimo mayor que el espacio disponible en celular. | Pendiente: permitir que el buscador se encoja (`min-width: 0`) en pantallas angostas. | CP-UI-01 | ⏳ |
 
 ---
 

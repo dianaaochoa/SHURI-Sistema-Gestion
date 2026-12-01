@@ -1,4 +1,5 @@
-import { Component, HostListener, computed, input, output, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
+import { OrdenesService } from '../../cajera/ordenes/ordenes.service';
 
 /** Foto del equipo guardada en la orden (recepción en caja). */
 export interface FotoOrden {
@@ -72,7 +73,9 @@ export function reducirImagen(archivo: File): Promise<string> {
       }
     </div>
     @if (editable()) {
-      <p class="nota" [class.nota--error]="!!error()">{{ error() || fotos().length + ' de ' + maximo() + ' · se guardan con la orden' }}</p>
+      <p class="nota" [class.nota--error]="!!(error() || aviso())" role="status">
+        {{ error() || aviso() || (guardando() ? 'Guardando fotos…' : fotos().length + ' de ' + maximo() + ' · se guardan con la orden') }}
+      </p>
     }
     @if (abierta() !== null && fotos()[abierta()!]; as f) {
       <div class="visor" (click)="abierta.set(null)" role="dialog" aria-modal="true" aria-label="Foto del equipo">
@@ -93,7 +96,7 @@ export function reducirImagen(archivo: File): Promise<string> {
     .foto__ver { width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
     .foto__ver img { width: 100%; height: 100%; object-fit: cover; }
     .foto__quitar { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 999px; background: rgba(23, 55, 78, 0.75); font-size: 15px; line-height: 1; color: #fff; cursor: pointer; }
-    .agregar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 1px dashed var(--color-borde-control); border-radius: 8px; font-size: 10px; font-weight: 600; text-align: center; color: var(--color-primario); cursor: pointer; }
+    .agregar { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 1px dashed var(--color-borde-control); border-radius: 8px; font-size: 10px; font-weight: 600; text-align: center; color: var(--color-primario); cursor: pointer; }
     .agregar:focus-within { outline: 2px solid var(--color-primario); }
     .agregar--cargando { opacity: 0.6; cursor: wait; }
     .agregar .icono { width: 18px; height: 18px; }
@@ -120,6 +123,11 @@ export class FotosOrdenComponent {
   /** Imágenes nuevas ya reducidas. */
   readonly agregadas = output<{ url: string; nombre: string }[]>();
   readonly quitada = output<string>();
+
+  /** Envío al servidor (con la API): "Guardando fotos…" y el motivo si no se guardaron. */
+  private readonly ordenes = inject(OrdenesService);
+  protected readonly guardando = this.ordenes.subiendoFotos;
+  protected readonly aviso = this.ordenes.avisoFotos;
 
   protected readonly abierta = signal<number | null>(null);
   protected readonly cargando = signal(false);

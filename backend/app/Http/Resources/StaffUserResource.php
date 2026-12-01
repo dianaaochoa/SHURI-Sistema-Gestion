@@ -32,6 +32,8 @@ class StaffUserResource extends JsonResource
             'cash_register_id' => $this->cash_register_id,
             // El menú lateral muestra "Cajera · Caja 01"
             'cash_register' => $this->cashRegister ? ['id' => $this->cashRegister->id, 'name' => $this->cashRegister->name] : null,
+            // Turno asignado (morning, evening, full_day): la cajera lo ve preseleccionado al abrir turno
+            'shift' => $this->shift,
             'must_change_password' => $this->must_change_password,
             'is_locked' => (bool) $this->locked_until?->isFuture(),
             'has_security_question' => $this->security_answer_hash !== null,

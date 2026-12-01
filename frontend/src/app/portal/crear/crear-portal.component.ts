@@ -6,6 +6,7 @@ import { REQUISITOS } from '../../acceso/contrasena';
 import { PortalMarcaComponent } from '../compartido/portal-marca.component';
 import { PortalPieComponent } from '../compartido/portal-pie.component';
 import { PortalService } from '../portal.service';
+import { SelectorPreguntaComponent } from '../../compartido/selector-pregunta/selector-pregunta.component';
 
 const NIVELES = [
   { etiqueta: 'Muy débil', color: 'var(--color-peligro)' },
@@ -25,7 +26,7 @@ const iguales = (g: AbstractControl): ValidationErrors | null => {
 @Component({
   selector: 'app-crear-portal',
   standalone: true,
-  imports: [ReactiveFormsModule, PortalMarcaComponent, PortalPieComponent],
+  imports: [ReactiveFormsModule, PortalMarcaComponent, PortalPieComponent, SelectorPreguntaComponent],
   templateUrl: './crear-portal.component.html',
   styleUrls: ['../portal.css', '../../acceso/crear-contrasena/crear-contrasena.component.css'],
 })

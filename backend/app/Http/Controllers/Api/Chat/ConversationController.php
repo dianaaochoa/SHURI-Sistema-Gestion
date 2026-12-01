@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Chat;
 
+use App\Http\Controllers\Api\Workshop\OrderFileController;
 use App\Http\Controllers\Controller;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -82,6 +83,19 @@ class ConversationController extends Controller
         return response()->json(['data' => self::message($message->load('user:id,name'), 'staff')], 201);
     }
 
+    /** POST /conversations/{conversation}/photos — J11.4 foto del avance (solo del jefe al cliente) */
+    public function photo(Request $request, Conversation $conversation): JsonResponse
+    {
+        $data = $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
+            'caption' => ['nullable', 'string', 'max:500'],
+        ], [], ['photo' => 'foto', 'caption' => 'texto de la foto']);
+
+        $message = $this->chat->replyWithPhoto($conversation, $request->user(), $data['photo'], $data['caption'] ?? null);
+
+        return response()->json(['data' => self::message($message->load('user:id,name'), 'staff')], 201);
+    }
+
     /** POST /conversations/{conversation}/close */
     public function close(Request $request, Conversation $conversation): JsonResponse
     {
@@ -140,6 +154,10 @@ class ConversationController extends Controller
             'mine' => $message->sender === $viewer,
             'type' => $message->type,
             'body' => $message->body,
+            // Foto del avance: enlace firmado (lo abre el portal del cliente sin token)
+            'photo_url' => $message->type === 'photo' && isset($message->data['photo_id'])
+                ? OrderFileController::signedUrl((int) $message->data['photo_id'])
+                : null,
             'read_at' => $message->read_at?->toIso8601String(),
             'created_at' => $message->created_at?->toIso8601String(),
         ];

@@ -5,6 +5,7 @@ import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { mensajeDeError } from '../../api/errores-api';
+import { NEGOCIO } from '../../cajera/documentos/documentos.service';
 import { MensajeApi, MensajeChat, mensajeDeApi } from '../../jefe/mensajes/mensajes.service';
 import { PortalSesion } from '../portal-sesion';
 
@@ -24,9 +25,21 @@ interface DisponibilidadApi {
   available: boolean;
   message: string | null;
   until: string | null;
+  /** Jefe de técnicos dado de alta (quien atiende el chat). */
+  name?: string | null;
 }
 
 const CADA = 30_000;
+
+/** "Pao Ramírez" → "PR" (avatar del chat). */
+export const inicialesDe = (nombre: string) =>
+  nombre
+    .split(' ')
+    .filter(Boolean)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
 /**
  * P5 · Chat del cliente con el jefe de técnicos (es la misma conversación que el jefe ve en J11).
@@ -41,6 +54,8 @@ export class ChatPortalService {
   readonly conversaciones = signal<ConversacionPortal[]>([]);
   readonly disponible = signal(true);
   readonly avisoAusencia = signal<string | null>(null);
+  /** Nombre de quien atiende el chat; con la API es el jefe de técnicos real (sin API, el del modo demostración). */
+  readonly encargado = signal(NEGOCIO.encargado);
   readonly error = signal<string | null>(null);
   readonly enviando = signal(false);
   /** Folio del chat abierto: se recarga con la consulta periódica. */
@@ -81,6 +96,8 @@ export class ChatPortalService {
   private ponerDisponibilidad(d: DisponibilidadApi): void {
     this.disponible.set(d.available);
     this.avisoAusencia.set(d.available ? null : d.message);
+    // Sin jefe dado de alta se muestra el puesto en lugar de un nombre
+    this.encargado.set(d.name?.trim() || 'Jefe de técnicos');
   }
 
   de(folio: string): ConversacionPortal | undefined {
