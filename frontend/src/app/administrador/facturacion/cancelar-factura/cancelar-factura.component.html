@@ -26,6 +26,9 @@
     }
 
     <p class="aviso aviso--advertencia"><span class="icono" style="--icono: url(assets/cajera/alert.svg)"></span>Si el cliente ya la aceptó, el SAT puede pedir su aceptación. Queda registrado en la bitácora con tu nombre.</p>
+    @if (errorServidor(); as mensaje) {
+      <p class="aviso aviso--error" role="alert">{{ mensaje }}</p>
+    }
     <div class="modal__acciones">
       <button type="button" class="boton boton--contorno boton--44" (click)="cerrar.emit()">Volver</button>
       <button type="submit" class="boton boton--peligro boton--44"><span class="icono" style="--icono: url(assets/pdv/x.svg)"></span>Cancelar factura</button>

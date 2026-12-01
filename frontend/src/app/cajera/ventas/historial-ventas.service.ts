@@ -1,4 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Observable, catchError, map, of, shareReplay } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../../acceso/auth.service';
+import { mensajeDeError } from '../../api/errores-api';
 import { InventarioService } from '../inventario/inventario.service';
 import { DispositivosService } from '../punto-de-venta/dispositivos.service';
 import { CATALOGO } from '../punto-de-venta/catalogo.datos';
@@ -26,7 +31,12 @@ export interface Devolucion {
   forma: FormaReembolso;
   motivo: string;
   estadoProducto: string;
+  /** Con la API: folio de la devolución y de la nota de crédito que generó. */
+  folio?: string;
+  nota?: string;
 }
+
+export type ResultadoVenta = { ok: true; mensaje: string; nota?: string } | { ok: false; mensaje: string };
 
 export interface VentaRegistrada {
   folio: string;
@@ -229,9 +239,52 @@ function ventasDemo(): VentaRegistrada[] {
   ];
 }
 
+/** Venta como la responde la API (SaleResource, docs/api/endpoints.md §11). */
+interface VentaApi {
+  folio: string;
+  status: 'paid' | 'cancelled' | 'returned' | 'partially_returned' | string;
+  cashier?: string | null;
+  customer?: { id: number; name: string } | null;
+  subtotal: number;
+  tax: number;
+  total: number;
+  items: { id?: number; type: string; description: string; product_id: number | null; quantity: number; unit_price: number; discount_pct: number; returned_quantity?: number }[];
+  payments: { method: 'cash' | 'card' | 'transfer' | 'credit_note'; amount: number; amount_received: number | null; card_last4: string | null; reference: string | null; credit_note_folio?: string | null }[];
+  returns?: {
+    folio: string;
+    total: number;
+    refund_method: 'cash' | 'card' | 'transfer' | 'credit_note';
+    reason: string;
+    credit_note_folio: string | null;
+    created_at: string;
+    items: { sale_item_id: number; quantity: number; amount: number; returns_to_inventory: boolean }[];
+  }[];
+  change: number;
+  paid_at: string | null;
+  created_at: string;
+}
+
+const ESTADO_DE_API: Record<string, EstadoVenta> = { paid: 'pagada', cancelled: 'cancelada', returned: 'devuelta', partially_returned: 'devolucion-parcial' };
+const METODO_DE_API: Record<string, MetodoPago> = { cash: 'efectivo', card: 'tarjeta', transfer: 'transferencia', credit_note: 'efectivo' };
+const REEMBOLSO_API: Record<FormaReembolso, 'cash' | 'card' | 'credit_note'> = { efectivo: 'cash', tarjeta: 'card', nota: 'credit_note', cambio: 'credit_note' };
+const REEMBOLSO_DE_API: Record<string, FormaReembolso> = { cash: 'efectivo', card: 'tarjeta', transfer: 'tarjeta', credit_note: 'nota' };
+
+/** Nota de crédito vigente como la da GET /credit-notes. */
+interface NotaApi {
+  folio: string;
+  customer: { id: number; name: string } | null;
+  sale_folio: string | null;
+  amount: number;
+  balance: number;
+  valid_until: string | null;
+  created_at: string | null;
+}
+
 /**
- * Historial de ventas (C3). Simulado: guarda en memoria las ventas de prueba y las que se cobran en el punto de venta.
- * Al conectar la API, las ventas, cancelaciones y devoluciones vendrán del servidor.
+ * Historial de ventas (C3). Con una sesión que puede vender, las ventas salen de la API (GET /sales):
+ * las que cobra el punto de venta y las entregas de equipos. Cancelar (POST /sales/{folio}/cancel),
+ * devolver (POST /sales/{folio}/returns) y las notas de crédito (GET /credit-notes) también;
+ * sin sesión se usan las ventas de prueba.
  */
 @Injectable({ providedIn: 'root' })
 export class HistorialVentasService {
@@ -239,6 +292,12 @@ export class HistorialVentasService {
   /** Cajeras para el filtro (Figma: "Todas las cajeras"). */
   readonly cajeras = ['Ana Martínez', 'Luis Pérez'];
   private readonly inventario = inject(InventarioService);
+  private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
+  private readonly desdeApi = signal(false);
+  readonly conApi = this.desdeApi.asReadonly();
+  /** Notas de crédito vigentes con saldo (con la API). */
+  private readonly notasApi = signal<NotaCredito[]>([]);
 
   constructor() {
     // Ventas cobradas sin conexión que siguen guardadas en el equipo (la página se recargó antes de reconectar).
@@ -248,6 +307,124 @@ export class HistorialVentasService {
     }
     // Si ya hay internet, se suben de una vez (el aviso de Punto de venta dice cuántas).
     if (dispositivos.porSincronizar() && navigator.onLine) queueMicrotask(() => dispositivos.reintentarConexion());
+
+    // Con una sesión que puede vender, el historial sale de la API
+    effect(() => {
+      const permisos = this.auth.sesion()?.permisos ?? [];
+      untracked(() => {
+        if (permisos.includes('pos.sell')) this.cargar();
+        else if (this.desdeApi()) {
+          this.desdeApi.set(false);
+          this.ventas.set(ventasDemo());
+        }
+      });
+    });
+  }
+
+  /** GET /sales: la cajera ve las suyas; con reports.view, todas. */
+  cargar(): void {
+    this.http.get<{ data: VentaApi[] }>(`${environment.apiUrl}/sales`, { params: { per_page: 500 } }).subscribe({
+      next: (r) => {
+        this.ventas.set(r.data.map((v) => this.ventaDeApi(v)));
+        this.desdeApi.set(true);
+        this.cargarNotas();
+      },
+      error: () => undefined,
+    });
+  }
+
+  /** GET /credit-notes: las notas vigentes con saldo, para cobrar con ellas en Punto de venta. */
+  cargarNotas(): void {
+    this.http.get<{ data: NotaApi[] }>(`${environment.apiUrl}/credit-notes`).subscribe({
+      next: (r) =>
+        this.notasApi.set(
+          r.data.map((n) => ({
+            folio: n.folio,
+            cliente: n.customer ? { id: String(n.customer.id), nombre: n.customer.name } : PUBLICO_GENERAL,
+            venta: n.sale_folio ?? '',
+            forma: 'nota' as const,
+            fecha: n.created_at ?? new Date().toISOString(),
+            vence: n.valid_until ? new Date(`${n.valid_until}T23:59:59`).toISOString() : new Date(Date.now() + VIGENCIA_NOTA * 86_400_000).toISOString(),
+            monto: n.amount,
+            saldo: n.balance,
+          })),
+        ),
+      error: () => undefined,
+    });
+  }
+
+  /** Dispara la petición aunque nadie se suscriba y comparte el resultado. */
+  private mandar(peticion: Observable<ResultadoVenta>): Observable<ResultadoVenta> {
+    const r = peticion.pipe(
+      catchError((e) => of<ResultadoVenta>({ ok: false, mensaje: mensajeDeError(e) })),
+      shareReplay(1),
+    );
+    r.subscribe();
+    return r;
+  }
+
+  /** Reemplaza la venta con la que devolvió la API y refresca stock y notas. */
+  private ponerVenta(api: VentaApi): VentaRegistrada {
+    const venta = this.ventaDeApi(api);
+    this.ventas.update((lista) => lista.map((v) => (v.folio === venta.folio ? venta : v)));
+    this.inventario.cargar();
+    this.cargarNotas();
+    return venta;
+  }
+
+  private ventaDeApi(v: VentaApi): VentaRegistrada {
+    const lineas: Linea[] = v.items.map((i, n) => {
+      const producto = i.product_id ? this.inventario.productos().find((p) => p.id === i.product_id) : undefined;
+      return {
+        // Las entregas de órdenes y los productos temporales no tienen SKU de inventario
+        sku: producto?.sku ?? `${i.type === 'service_order' ? 'ORD' : 'TMP'}-${n + 1}`,
+        nombre: i.description,
+        precio: redondear(i.unit_price / (1 + IVA)),
+        cantidad: i.quantity,
+        descuento: i.discount_pct,
+        disponibles: producto ? producto.stock : null,
+        itemId: i.id,
+      };
+    });
+    // Cada devolución, con las piezas por SKU del renglón que se devolvió
+    const skuDe = new Map(v.items.map((i, n) => [i.id, lineas[n].sku]));
+    const devoluciones: Devolucion[] = (v.returns ?? []).map((d) => ({
+      fecha: d.created_at,
+      articulos: d.items.map((x) => ({ sku: skuDe.get(x.sale_item_id) ?? '', cantidad: x.quantity })),
+      monto: d.total,
+      forma: REEMBOLSO_DE_API[d.refund_method] ?? 'efectivo',
+      motivo: d.reason,
+      estadoProducto: d.items.every((x) => x.returns_to_inventory) ? 'Buen estado · regresa a venta' : 'Defectuoso · a proveedor',
+      folio: d.folio,
+      nota: d.credit_note_folio ?? undefined,
+    }));
+    const conNota = v.payments.find((p) => p.method === 'credit_note');
+    const deOrden = v.items.find((i) => i.type === 'service_order')?.description.match(/OS-[\w-]+/)?.[0];
+    const pagos = v.payments.filter((p) => p.method !== 'credit_note');
+    const metodo: MetodoPago = pagos.length > 1 ? 'mixto' : (METODO_DE_API[pagos[0]?.method ?? 'cash'] ?? 'efectivo');
+    const partes: ParteMixta[] | undefined =
+      pagos.length > 1 ? pagos.map((p) => ({ metodo: (METODO_DE_API[p.method] ?? 'efectivo') as ParteMixta['metodo'], monto: p.amount, referencia: p.reference ?? p.card_last4 ?? '' })) : undefined;
+    const recibido = redondear(pagos.reduce((s, p) => s + (p.amount_received ?? p.amount), 0));
+    return {
+      folio: v.folio,
+      fecha: v.paid_at ?? v.created_at,
+      cliente: v.customer ? { id: String(v.customer.id), nombre: v.customer.name } : PUBLICO_GENERAL,
+      cajera: v.cashier ?? '',
+      lineas,
+      descuento: null,
+      subtotal: v.subtotal,
+      iva: v.tax,
+      total: v.total,
+      metodo,
+      recibido: recibido || v.total,
+      cambio: v.change,
+      referencia: pagos.length === 1 ? (pagos[0].reference ?? pagos[0].card_last4 ?? undefined) : undefined,
+      partes,
+      estado: ESTADO_DE_API[v.status] ?? 'pagada',
+      devoluciones,
+      orden: deOrden ? `#${deOrden}` : undefined,
+      nota: conNota?.credit_note_folio ? { folio: conNota.credit_note_folio, monto: conNota.amount } : undefined,
+    };
   }
 
   /**
@@ -255,6 +432,7 @@ export class HistorialVentasService {
    * (folio NC-0007…) que se usa al cobrar en Punto de venta. El saldo baja con cada venta que la aplica.
    */
   readonly notas = computed<NotaCredito[]>(() => {
+    if (this.desdeApi()) return this.notasApi();
     const ventas = this.ventas();
     const usado = new Map<string, number>();
     for (const v of ventas) if (v.nota && v.estado !== 'cancelada') usado.set(v.nota.folio, (usado.get(v.nota.folio) ?? 0) + v.nota.monto);
@@ -282,6 +460,7 @@ export class HistorialVentasService {
   /** Folio de la nota que nació de una devolución (para el comprobante). */
   folioNota(venta: VentaRegistrada, indice: number): string {
     const d = venta.devoluciones[indice];
+    if (d?.nota) return d.nota;
     return this.notas().find((n) => n.venta === venta.folio && n.fecha === d.fecha)?.folio ?? 'NC-—';
   }
 
@@ -315,6 +494,51 @@ export class HistorialVentasService {
     this.ventas.update((lista) => [nueva, ...lista.filter((v) => v.folio !== nueva.folio)]);
     // Lo vendido sale del inventario (los productos temporales no están en él).
     for (const l of cobrada.lineas) this.inventario.moverStock(l.sku, -l.cantidad);
+  }
+
+  /** C3 · Cancelar la venta (con la API, solo mientras siga abierto el turno en que se cobró). */
+  cancelarVenta(folio: string, motivo: string): Observable<ResultadoVenta> {
+    if (!this.desdeApi()) {
+      this.cancelar(folio);
+      return of({ ok: true, mensaje: '' });
+    }
+    return this.mandar(
+      this.http.post<{ message: string; data: VentaApi }>(`${environment.apiUrl}/sales/${folio}/cancel`, { reason: motivo }).pipe(
+        map((r) => {
+          this.ponerVenta(r.data);
+          return { ok: true as const, mensaje: r.message };
+        }),
+      ),
+    );
+  }
+
+  /** C3 · Devolución de piezas: reembolso en efectivo, a la tarjeta o en nota de crédito. */
+  registrarDevolucion(folio: string, devolucion: Devolucion): Observable<ResultadoVenta> {
+    const venta = this.ventas().find((v) => v.folio === folio);
+    if (!this.desdeApi() || !venta) {
+      this.devolver(folio, devolucion);
+      return of({ ok: true, mensaje: '' });
+    }
+    const items = devolucion.articulos
+      .filter((a) => a.cantidad > 0)
+      .map((a) => ({ sale_item_id: venta.lineas.find((l) => l.sku === a.sku)?.itemId, quantity: a.cantidad }));
+    if (items.some((i) => !i.sale_item_id)) return of({ ok: false, mensaje: 'No se encontró el renglón de la venta; recarga el historial.' });
+    return this.mandar(
+      this.http
+        .post<{ message: string; return: { folio: string; total: number; credit_note_folio: string | null }; data: VentaApi }>(`${environment.apiUrl}/sales/${folio}/returns`, {
+          items,
+          reason: devolucion.motivo.trim() || devolucion.estadoProducto,
+          refund_method: REEMBOLSO_API[devolucion.forma],
+          // Solo lo que vuelve en buen estado regresa a venta
+          returns_to_inventory: devolucion.estadoProducto.startsWith('Buen estado'),
+        })
+        .pipe(
+          map((r) => {
+            this.ponerVenta(r.data);
+            return { ok: true as const, mensaje: r.message, nota: r.return.credit_note_folio ?? undefined };
+          }),
+        ),
+    );
   }
 
   cancelar(folio: string): void {

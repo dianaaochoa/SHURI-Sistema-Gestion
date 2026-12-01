@@ -5,7 +5,8 @@ import { formatearHora } from '../../../compartido/formato';
 import { iniciales } from '../../../sistema/navegacion';
 import { diaMes } from '../../por-cotizar/existencia';
 import { accionOrden, estadoOrden } from '../estado-orden';
-import { Conversacion, MensajesService } from '../mensajes.service';
+import { Observable } from 'rxjs';
+import { Conversacion, MensajesService, ResultadoChat } from '../mensajes.service';
 import { RedactarComponent } from '../redactar/redactar.component';
 
 /** J11.1 / J11.2 / J11.4 · Conversación con el cliente: mensajes, respuestas rápidas, estado compartido y foto del avance. */
@@ -58,17 +59,25 @@ export class ChatComponent {
   }
 
   protected enviar(texto: string): void {
-    this.servicio.enviar(this.conversacion().folio, { de: 'jefe', texto });
+    this.mostrar(this.servicio.enviar(this.conversacion().folio, { de: 'jefe', texto }));
+  }
+
+  /** Si la API no aceptó el mensaje, se avisa arriba de la bandeja. */
+  private mostrar(envio: Observable<ResultadoChat>): void {
+    this.servicio.error.set(null);
+    envio.subscribe((r) => {
+      if (!r.ok) this.servicio.error.set(r.mensaje);
+    });
   }
 
   /** Comparte en el chat el estado de la orden (el mismo que ve el cliente en su portal). */
   protected compartirEstado(): void {
     const e = this.estado();
-    if (e) this.servicio.enviar(this.conversacion().folio, { de: 'estado', texto: e.texto, tono: e.tono });
+    if (e) this.mostrar(this.servicio.enviar(this.conversacion().folio, { de: 'estado', texto: e.texto, tono: e.tono }));
   }
 
   protected enviarFoto(): void {
-    this.servicio.enviar(this.conversacion().folio, { de: 'foto', texto: 'Foto del avance' });
+    this.mostrar(this.servicio.enviar(this.conversacion().folio, { de: 'foto', texto: 'Foto del avance' }));
   }
 }
 

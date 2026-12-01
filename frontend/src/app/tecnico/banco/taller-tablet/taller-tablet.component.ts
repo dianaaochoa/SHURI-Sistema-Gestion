@@ -96,8 +96,9 @@ export class TallerTabletComponent {
   }
 
   protected solicitar(p: ProductoInventario): void {
-    const s = this.refacciones.solicitar({ orden: this.orden().folio, tecnico: this.nombre, sku: p.sku, nombre: p.nombre, cantidad: 1, urgencia: 'normal' });
-    this.pedida.set(`${s.nombre} pedida al jefe (${s.id}).`);
+    this.refacciones
+      .solicitar({ orden: this.orden().folio, tecnico: this.nombre, sku: p.sku, nombre: p.nombre, cantidad: 1, urgencia: 'normal' })
+      .subscribe((r) => this.pedida.set(r.ok ? `${r.valor.nombre} pedida al jefe (${r.valor.id}).` : `No se pidió: ${r.mensaje}`));
   }
 
   protected guardarNota(): void {

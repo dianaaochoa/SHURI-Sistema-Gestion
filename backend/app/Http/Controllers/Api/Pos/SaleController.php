@@ -37,12 +37,14 @@ class SaleController extends Controller
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
             'cash_shift_id' => ['nullable', 'integer'],
-            'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
+            // Hasta 500: el historial de ventas (C3) se carga completo
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:500'],
         ]);
 
         $user = $request->user();
 
-        $sales = Sale::with(['cashier', 'customer', 'payments'])
+        // Con renglones: el corte describe cada venta ("Entrega OS-…", "Mica + funda")
+        $sales = Sale::with(SaleReturnController::SALE_WITH)
             ->when(! $user->hasPermission('reports.view'), fn ($q) => $q->where('cashier_id', $user->id))
             ->when($filters['search'] ?? null, fn ($q, $s) => $q->where('folio', 'like', '%'.addcslashes($s, '%_\\').'%'))
             ->when($filters['cash_shift_id'] ?? null, fn ($q, $id) => $q->where('cash_shift_id', $id))
@@ -59,7 +61,7 @@ class SaleController extends Controller
     public function show(Request $request, string $folio): JsonResponse
     {
         $user = $request->user();
-        $sale = Sale::with(['saleItems', 'payments', 'cashier', 'customer', 'authorizedBy'])->where('folio', $folio)->first();
+        $sale = Sale::with(SaleReturnController::SALE_WITH)->where('folio', $folio)->first();
 
         if (! $sale || ($sale->cashier_id !== $user->id && ! $user->hasPermission('reports.view'))) {
             return response()->json(['message' => "No existe la venta {$folio}.", 'code' => 'NOT_FOUND'], 404);

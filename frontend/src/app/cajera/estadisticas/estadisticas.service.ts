@@ -1,4 +1,7 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../../acceso/auth.service';
 import { formatearFechaLarga } from '../../compartido/formato';
 import { EstadoOrden, OrdenesService } from '../ordenes/ordenes.service';
 import { MetodoSimple, redondear } from '../punto-de-venta/venta.service';
@@ -62,15 +65,119 @@ export const ESTADOS_TALLER: { texto: string; color: string; estados: EstadoOrde
   { texto: 'En garantía', color: 'var(--color-peligro)', estados: ['en-garantia'] },
 ];
 
-/** C9 · Estadísticas: historial de prueba por día + las ventas y órdenes que ya existen en la app. */
+/** Renglón de GET /reports/daily-revenue (vista v_daily_revenue). */
+interface DiaApi {
+  date: string;
+  counter_sales: number;
+  counter_total: number;
+  repairs_count: number;
+  repairs_total: number;
+}
+
+/**
+ * C9 · Estadísticas. Sin sesión: historial de prueba por día + lo registrado en la app.
+ * Con la API: los totales por día salen de GET /reports/daily-revenue (con reports.view) y el
+ * detalle (productos, formas de pago, por hora) de las ventas cargadas; una entrega cuenta solo
+ * como reparación. Quien no tiene reports.view (caja) ve lo calculado con sus propias ventas.
+ */
 @Injectable({ providedIn: 'root' })
 export class EstadisticasService {
   private readonly ventas = inject(HistorialVentasService);
   private readonly ordenes = inject(OrdenesService);
+  private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthService);
   private readonly demo = historialDemo();
+  /** Totales por día de la vista (null = sin permiso o sin cargar). */
+  private readonly diarios = signal<DiaApi[] | null>(null);
+  /** P2.11 · Calificaciones de los clientes (GET /reports/ratings); null sin la API. */
+  readonly calificacionesApi = signal<Record<string, { estrellas: number; gusto: string[]; comentario: string; fecha: string; cliente: string; equipo: string; tecnico: string }> | null>(null);
 
-  /** Días con datos: el historial de prueba más lo registrado en Ventas y Órdenes. */
-  private readonly dias = computed(() => {
+  constructor() {
+    // Cada vez que cambian las ventas (se cobró, canceló o devolvió) se vuelven a pedir los totales
+    effect(() => {
+      this.ventas.ventas();
+      const sesion = this.auth.sesion();
+      untracked(() => {
+        if (sesion?.id !== undefined && (sesion.permisos ?? []).includes('reports.view') && this.ventas.conApi()) this.cargarDiarios();
+        else {
+          this.diarios.set(null);
+          this.calificacionesApi.set(null);
+        }
+      });
+    });
+  }
+
+  private cargarDiarios(): void {
+    const desde = new Date(new Date().getFullYear() - 1, 0, 1);
+    this.http.get<{ data: DiaApi[] }>(`${environment.apiUrl}/reports/daily-revenue`, { params: { from: claveDia(desde) } }).subscribe({
+      next: (r) => this.diarios.set(r.data),
+      error: () => this.diarios.set(null),
+    });
+    type CalificacionApi = { folio: string; stars: number; tags: string[]; comment: string | null; rated_at: string | null; customer: string; device: string; technician: string | null };
+    this.http.get<{ data: CalificacionApi[] }>(`${environment.apiUrl}/reports/ratings`).subscribe({
+      next: (r) =>
+        this.calificacionesApi.set(
+          Object.fromEntries(
+            r.data.map((c) => [`#${c.folio}`, { estrellas: c.stars, gusto: c.tags, comentario: c.comment ?? '', fecha: c.rated_at ?? '', cliente: c.customer, equipo: c.device, tecnico: c.technician ?? '' }]),
+          ),
+        ),
+      error: () => this.calificacionesApi.set(null),
+    });
+  }
+
+  /** Días con datos. */
+  private readonly dias = computed(() => (this.ventas.conApi() ? this.diasApi() : this.diasDemo()));
+
+  /** Con la API: totales de la vista (o de las ventas propias) y detalle de las ventas cargadas. */
+  private diasApi(): Map<string, DiaEstadistico> {
+    const mapa = new Map<string, DiaEstadistico>();
+    const de = (clave: string) => {
+      if (!mapa.has(clave)) mapa.set(clave, vacio(clave));
+      return mapa.get(clave)!;
+    };
+    const diarios = this.diarios();
+    for (const r of diarios ?? []) {
+      const d = de(r.date);
+      d.ventas = r.counter_sales;
+      d.mostrador = r.counter_total;
+      d.reparaciones = r.repairs_total;
+      d.entregados = r.repairs_count;
+    }
+    for (const v of this.ventas.ventas()) {
+      if (v.estado === 'cancelada') continue;
+      const d = de(claveDia(new Date(v.fecha)));
+      const total = redondear(v.total - reembolsado(v));
+      if (!diarios) {
+        if (v.orden) {
+          d.entregados++;
+          d.reparaciones += total;
+        } else {
+          d.ventas++;
+          d.mostrador += total;
+        }
+      }
+      if (!v.orden) {
+        for (const l of v.lineas) {
+          const actual = d.productos[l.nombre] ?? { piezas: 0, ingresos: 0 };
+          d.productos[l.nombre] = { piezas: actual.piezas + l.cantidad, ingresos: actual.ingresos + redondear(l.precio * l.cantidad * (1 - l.descuento / 100) * 1.16) };
+        }
+      }
+      if (v.metodo === 'mixto') for (const p of v.partes ?? []) d.metodos[p.metodo] += p.monto ?? 0;
+      else d.metodos[v.metodo] += total;
+    }
+    for (const o of this.ordenes.ordenes()) {
+      if (o.presupuesto?.aprobado) {
+        const d = de(claveDia(new Date(o.presupuesto.aprobado)));
+        d.respondidos++;
+        d.aprobados++;
+      }
+      if (o.rechazo) de(claveDia(new Date(o.rechazo))).respondidos++;
+    }
+    return mapa;
+  }
+
+  /** Sin API: el historial de prueba más lo registrado en Ventas y Órdenes. */
+  private diasDemo(): Map<string, DiaEstadistico> {
     const mapa = new Map<string, DiaEstadistico>(this.demo.map((d) => [d.dia, structuredClone(d)]));
     const de = (iso: string) => {
       const clave = claveDia(new Date(iso));
@@ -105,7 +212,7 @@ export class EstadisticasService {
       if (o.rechazo) de(o.rechazo).respondidos++;
     }
     return mapa;
-  });
+  }
 
   /** Equipos en el taller ahora mismo, por estado. */
   readonly porEstado = computed(() =>
@@ -224,14 +331,17 @@ export class EstadisticasService {
   /** Hoy por bloques de 2 horas (solo hay hora en lo registrado en la app). */
   private porHora(dia: Date, ahora: Date): Grupo[] {
     const clave = claveDia(dia);
-    const ventas = this.ventas.ventas().filter((v) => v.estado !== 'cancelada' && claveDia(new Date(v.fecha)) === clave);
-    const entregas = this.ordenes.ordenes().filter((o) => o.entrega && claveDia(new Date(o.entrega.fecha)) === clave);
+    const delDia = this.ventas.ventas().filter((v) => v.estado !== 'cancelada' && claveDia(new Date(v.fecha)) === clave);
+    // Con la API las entregas son ventas ligadas a su orden; sin ella vienen de las órdenes
+    const api = this.ventas.conApi();
+    const ventas = api ? delDia.filter((v) => !v.orden) : delDia;
+    const cobros = api ? delDia.filter((v) => v.orden).map((v) => ({ fecha: v.fecha, monto: v.total - reembolsado(v) })) : this.ordenes.ordenes().filter((o) => o.entrega && claveDia(new Date(o.entrega.fecha)) === clave).map((o) => ({ fecha: o.entrega!.fecha, monto: o.entrega!.pagado }));
     return BLOQUES.map((inicio) => {
       const en = (iso: string) => new Date(iso).getHours() >= inicio && new Date(iso).getHours() < inicio + 2;
       return {
         etiqueta: `${inicio}–${inicio + 2} h`,
         ventas: ventas.filter((v) => en(v.fecha)).reduce((s, v) => s + v.total - reembolsado(v), 0),
-        reparaciones: entregas.filter((o) => en(o.entrega!.fecha)).reduce((s, o) => s + o.entrega!.pagado, 0),
+        reparaciones: cobros.filter((c) => en(c.fecha)).reduce((s, c) => s + c.monto, 0),
         futuro: inicio > ahora.getHours(),
       };
     });

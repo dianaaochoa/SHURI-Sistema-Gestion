@@ -9,6 +9,8 @@ import { borrarToken, guardarToken, leerToken } from '../api/token-api';
 export type Rol = 'administrador' | 'cajera' | 'jefe-tecnicos' | 'tecnico';
 
 export interface Sesion {
+  /** Id en la API (para saber, por ejemplo, si un turno de caja es de quien tiene la sesión). */
+  id?: number;
   usuario: string;
   nombre: string;
   rol: Rol;
@@ -16,6 +18,8 @@ export interface Sesion {
   puesto: string;
   /** Entró con contraseña temporal: debe crear la suya (A.5) antes de seguir. */
   requiereCambioContrasena: boolean;
+  /** Aún no elige su pregunta de seguridad: debe hacerlo antes de seguir. */
+  requierePregunta?: boolean;
   /** ISO: cuándo inició sesión en este equipo (C1.6 "Último acceso"). */
   desde?: string;
   correo?: string;
@@ -28,6 +32,47 @@ export interface Sesion {
   /** Ya configuró su pregunta secreta (sin ella no puede recuperar su contraseña en línea, A.3). */
   tienePregunta?: boolean;
 }
+
+/** Un dispositivo con sesión abierta (multisesión, GET /auth/sessions). */
+export interface SesionActiva {
+  id: number;
+  dispositivo: string | null;
+  navegador: string | null;
+  sistema: string | null;
+  ip: string | null;
+  /** ISO */
+  inicio: string;
+  /** ISO: última petición hecha con esa sesión. */
+  ultimoUso: string | null;
+  /** ISO */
+  vence: string | null;
+  /** Es la sesión de este navegador (no se puede cerrar desde la lista). */
+  actual: boolean;
+}
+
+export interface SesionActivaApi {
+  id: number;
+  device_name: string | null;
+  browser: string | null;
+  platform: string | null;
+  ip_address: string | null;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+  is_current: boolean;
+}
+
+export const sesionActivaDesdeApi = (s: SesionActivaApi): SesionActiva => ({
+  id: s.id,
+  dispositivo: s.device_name,
+  navegador: s.browser,
+  sistema: s.platform,
+  ip: s.ip_address,
+  inicio: s.created_at,
+  ultimoUso: s.last_used_at,
+  vence: s.expires_at,
+  actual: s.is_current,
+});
 
 /** Pregunta del catálogo de la API (GET /security-questions), para el select. */
 export interface PreguntaSecreta {
@@ -103,6 +148,33 @@ export type ResultadoInicioSesion =
   | { ok: false; mensaje: string; mfa?: undefined }
   | { ok: false; mfa: RetoMfa; mensaje: string };
 
+/**
+ * Catálogo fijo de preguntas de seguridad, igual al del backend (`App\Support\SecurityQuestions`,
+ * `GET /security-questions`): se guarda la clave y se muestra el texto.
+ */
+export const PREGUNTAS_SEGURIDAD = [
+  { clave: 'first_pet', texto: '¿Cómo se llamaba tu primera mascota?' },
+  { clave: 'birth_city', texto: '¿En qué ciudad naciste?' },
+  { clave: 'first_school', texto: '¿Cómo se llamaba tu escuela primaria?' },
+  { clave: 'childhood_friend', texto: '¿Cómo se llama tu mejor amigo(a) de la infancia?' },
+  { clave: 'favorite_teacher', texto: '¿Cuál es el apellido de tu maestro(a) favorito(a)?' },
+  { clave: 'first_job', texto: '¿En qué empresa fue tu primer trabajo?' },
+] as const;
+
+export type ClavePregunta = (typeof PREGUNTAS_SEGURIDAD)[number]['clave'];
+
+export const textoPregunta = (clave: string) => PREGUNTAS_SEGURIDAD.find((p) => p.clave === clave)?.texto ?? clave;
+
+export interface PreguntaSeguridad {
+  clave: ClavePregunta;
+  /** Guardada sin acentos, en minúsculas y sin espacios de más (así “Firulais ” = “firulais”). */
+  respuesta: string;
+}
+
+/** “ Firuláis ” → “firulais” */
+export const normalizarRespuesta = (texto: string) =>
+  texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+
 export type Turno = 'Matutino' | 'Vespertino';
 
 /** Cuenta del personal (AD7). La contraseña nunca sale del servicio. */
@@ -126,6 +198,14 @@ export interface CuentaUsuario {
   temporal: boolean;
   /** ISO */
   ultimoAcceso?: string;
+  /** Id en la API (para editar, dar de baja, asignar temporal y ver sus sesiones). */
+  id?: number;
+  cajaId?: number | null;
+  /** Bloqueada por intentos fallidos. */
+  bloqueado?: boolean;
+  /** ISO: no pudo recuperar su contraseña en línea y pidió ayuda al administrador. */
+  pidioAyuda?: string | null;
+  tienePregunta?: boolean;
 }
 
 /** Pedido de "¿Olvidaste tu contraseña?" (A.3) que ve el administrador en AD7. */
@@ -137,7 +217,12 @@ export interface SolicitudContrasena {
 
 interface Registro extends CuentaUsuario {
   contrasena: string;
+  /** Su pregunta de seguridad (como `users.security_question` y `security_answer_hash`); sin ella, al entrar se le pide. */
+  pregunta?: PreguntaSeguridad;
 }
+
+/** Respuesta de prueba de los usuarios demo (sin API): primera mascota “Firulais”. */
+const PREGUNTA_DEMO: PreguntaSeguridad = { clave: 'first_pet', respuesta: 'firulais' };
 
 export const CLAVE_SESION = 'shuri.sesion';
 /** Último uso de la app (ms) y pantalla bloqueada por inactividad; compartidos entre pestañas. */
@@ -171,7 +256,7 @@ function usuariosDemo(): Record<string, Registro> {
     { usuario: 'lortega', contrasena: 'temporal123', nombre: 'Luis Ortega', rol: 'tecnico', puesto: 'Técnico', correo: 'lortega@shuri.mx', telefono: '55 4433 5544', horario: '10:00–19:00', activo: true, temporal: true },
     { usuario: 'rsanchez', contrasena: 'Shuri2026!', nombre: 'Raúl Sánchez', rol: 'tecnico', puesto: 'Técnico', correo: 'rsanchez@shuri.mx', telefono: '55 4433 8899', horario: '9:00–18:00', activo: false, temporal: false, ultimoAcceso: haceDias('18:00', 41) },
   ];
-  return Object.fromEntries(lista.map((r) => [r.usuario, r]));
+  return Object.fromEntries(lista.map((r) => [r.usuario, r.temporal ? r : { ...r, pregunta: PREGUNTA_DEMO }]));
 }
 
 /** Convierte el usuario de la API en la sesión que usan las pantallas y los guards. */
@@ -182,6 +267,7 @@ function sesionDesdeApi(u: UsuarioApi, desde = new Date().toISOString()): Sesion
     rol === 'cajera' ? `${u.role.name} · ${u.cash_register?.name ?? 'Sin caja'}` : rol === 'tecnico' ? `${u.role.name} · Taller` : u.role.name;
 
   return {
+    id: u.id,
     usuario: u.username,
     nombre: u.name,
     rol,
@@ -198,7 +284,8 @@ function sesionDesdeApi(u: UsuarioApi, desde = new Date().toISOString()): Sesion
 }
 
 function sinContrasena(r: Registro): CuentaUsuario {
-  const { contrasena: _contrasena, ...cuenta } = r;
+  // Ni la contraseña ni las respuestas de seguridad salen del servicio.
+  const { contrasena: _contrasena, pregunta: _pregunta, ...cuenta } = r;
   return cuenta;
 }
 
@@ -317,6 +404,29 @@ export class AuthService {
     );
   }
 
+  /** C1.6 · Mis sesiones: dispositivos con sesión abierta (la actual primero). */
+  sesionesActivas(): Observable<SesionActiva[]> {
+    return this.http.get<{ data: SesionActivaApi[] }>(`${this.api}/auth/sessions`).pipe(
+      map((r) => r.data.map(sesionActivaDesdeApi).sort((a, b) => Number(b.actual) - Number(a.actual))),
+    );
+  }
+
+  /** Cierra la sesión de otro dispositivo (ese equipo vuelve al inicio de sesión). */
+  cerrarSesionRemota(id: number): Observable<{ ok: boolean; mensaje: string }> {
+    return this.http.delete<{ message: string }>(`${this.api}/auth/sessions/${id}`).pipe(
+      map((r) => ({ ok: true, mensaje: r.message })),
+      catchError((error) => of({ ok: false, mensaje: mensajeDeError(error) })),
+    );
+  }
+
+  /** Cierra todas las sesiones menos la de este navegador. */
+  cerrarOtrasSesiones(): Observable<{ ok: boolean; mensaje: string }> {
+    return this.http.delete<{ message: string }>(`${this.api}/auth/sessions`).pipe(
+      map((r) => ({ ok: true, mensaje: r.message })),
+      catchError((error) => of({ ok: false, mensaje: mensajeDeError(error) })),
+    );
+  }
+
   /** Catálogo de preguntas para el select. */
   preguntasSecretas(): Observable<PreguntaSecreta[]> {
     return this.http.get<{ data: { key: string; text: string }[] }>(`${this.api}/security-questions`).pipe(
@@ -391,7 +501,8 @@ export class AuthService {
 
   /** AD7.4 · Contraseña temporal entregada en persona; puede desbloquear la cuenta. */
   asignarTemporal(usuario: string, temporal: string, desbloquear: boolean): void {
-    this.actualizar(usuario, { contrasena: temporal, temporal: true });
+    // También se borra su pregunta de seguridad: al entrar elegirá otra (sirve si olvidó la respuesta).
+    this.actualizar(usuario, { contrasena: temporal, temporal: true, pregunta: undefined });
     if (desbloquear) this.reiniciarIntentos(usuario);
     this.solicitudes.update((lista) => lista.filter((s) => s.usuario !== usuario));
   }

@@ -79,6 +79,9 @@
 
     <p class="aviso aviso--info"><img src="assets/pdv/alert-primario.svg" width="16" height="16" alt="" />{{ consecuencia() }}</p>
 
+    @if (errorServidor(); as mensaje) {
+      <p class="aviso aviso--error" role="alert">No se registró: {{ mensaje }}</p>
+    }
     <div class="modal__acciones">
       <button type="button" class="boton boton--contorno boton--44" (click)="cerrar.emit()">Cancelar</button>
       <button type="submit" class="boton boton--primario boton--44" [disabled]="!valido()"><span class="icono" style="--icono: url(assets/menu/cart.svg)"></span>Registrar pedido</button>

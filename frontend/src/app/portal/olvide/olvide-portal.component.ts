@@ -6,30 +6,28 @@ import { PortalPieComponent } from '../compartido/portal-pie.component';
 import { PortalService } from '../portal.service';
 
 /**
- * P1.3 · ¿Olvidaste tu contraseña? Como la API (`/portal/password/forgot` y `/answer`): correo → su pregunta de
- * seguridad → contraseña temporal al correo.
+ * P1.3 · ¿Olvidaste tu contraseña? Igual que el personal (A.3), con dos factores:
+ *  1. Su correo → la API devuelve su pregunta secreta.
+ *  2. Su respuesta → le llega una contraseña temporal al correo.
  */
 @Component({
   selector: 'app-olvide-portal',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, PortalMarcaComponent, PortalPieComponent],
   templateUrl: './olvide-portal.component.html',
-  styleUrls: ['../portal.css'],
+  styleUrls: ['../portal.css', '../../acceso/crear-contrasena/crear-contrasena.component.css'],
 })
 export class OlvidePortalComponent {
   private readonly portal = inject(PortalService);
-  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly fb = inject(NonNullableFormBuilder);
 
-  protected readonly formulario = inject(NonNullableFormBuilder).group({ correo: ['', [Validators.required, Validators.email]] });
+  protected readonly formulario = this.fb.group({ correo: ['', [Validators.required, Validators.email]] });
+  protected readonly formularioRespuesta = this.fb.group({ respuesta: ['', Validators.required] });
   protected readonly enviando = signal(false);
-  /** Paso 2: la pregunta que debe contestar. */
-  protected readonly pregunta = signal<string | null>(null);
-  protected readonly respuesta = signal('');
-  protected readonly intentado = signal(false);
-  protected readonly error = signal<string | null>(null);
-  /** No se puede recuperar en línea (o se anuló): aviso para ir a la sucursal. */
-  protected readonly sinRecuperacion = signal<string | null>(null);
-  /** Correo enmascarado al que se envió la temporal. */
+  protected readonly error = signal('');
+  /** Paso 2: la pregunta secreta del cliente. */
+  protected readonly pregunta = signal<{ id: string; texto: string } | null>(null);
+  /** Paso 3: correo (enmascarado) al que llegó la temporal. */
   protected readonly enviado = signal('');
 
   protected get invalido(): boolean {
@@ -43,47 +41,35 @@ export class OlvidePortalComponent {
       return;
     }
     this.enviando.set(true);
-    this.sinRecuperacion.set(null);
+    this.error.set('');
     this.portal.iniciarRecuperacion(this.formulario.getRawValue().correo).subscribe((r) => {
       this.enviando.set(false);
-      if ('mensaje' in r) {
-        this.sinRecuperacion.set(r.mensaje);
-        return;
-      }
-      this.pregunta.set(r.pregunta);
-      setTimeout(() => this.elemento.nativeElement.querySelector<HTMLInputElement>('#respuesta')?.focus());
+      if (r.ok) this.pregunta.set({ id: r.recuperacionId, texto: r.pregunta });
+      else this.error.set(r.mensaje);
     });
-  }
-
-  protected escribir(valor: string): void {
-    this.respuesta.set(valor);
-    this.error.set(null);
   }
 
   protected responder(): void {
-    this.intentado.set(true);
-    if (!this.respuesta().trim() || this.enviando()) return;
+    const p = this.pregunta();
+    if (!p || this.formularioRespuesta.invalid) {
+      this.formularioRespuesta.markAllAsTouched();
+      return;
+    }
     this.enviando.set(true);
-    this.portal.responderRecuperacion(this.respuesta()).subscribe((r) => {
+    this.error.set('');
+    this.portal.responderPregunta(p.id, this.formularioRespuesta.getRawValue().respuesta).subscribe((r) => {
       this.enviando.set(false);
-      if (r.ok) {
-        this.enviado.set(r.correo);
-        return;
+      if (r.ok) this.enviado.set(r.correo);
+      else {
+        this.error.set(r.mensaje);
+        this.formularioRespuesta.reset();
       }
-      this.respuesta.set('');
-      this.intentado.set(false);
-      if (r.anulada) {
-        this.pregunta.set(null);
-        this.sinRecuperacion.set(r.mensaje);
-      } else this.error.set(r.mensaje);
     });
   }
 
-  /** Otro correo: de vuelta al paso 1. */
-  protected cambiarCorreo(): void {
+  protected volver(): void {
     this.pregunta.set(null);
-    this.respuesta.set('');
-    this.intentado.set(false);
-    this.error.set(null);
+    this.error.set('');
+    this.formularioRespuesta.reset();
   }
 }

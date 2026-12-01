@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../acceso/auth.service';
 import { OrdenesService } from '../../cajera/ordenes/ordenes.service';
@@ -60,6 +60,14 @@ export class MensajesComponent implements OnInit {
 
   protected readonly conversacion = computed(() => this.servicio.conversaciones().find((c) => c.folio === this.folio()) ?? null);
   protected readonly orden = computed(() => this.ordenes.ordenes().find((o) => o.folio === this.folio()) ?? null);
+
+  constructor() {
+    // Al abrir una conversación se traen todos sus mensajes (con la API)
+    effect(() => {
+      const folio = this.folio();
+      untracked(() => this.servicio.abrir(folio));
+    });
+  }
 
   ngOnInit(): void {
     this.ruta.queryParamMap.subscribe((q) => {

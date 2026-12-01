@@ -1,10 +1,10 @@
-import { AfterViewChecked, Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { AfterViewChecked, Component, ElementRef, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { NEGOCIO } from '../../cajera/documentos/documentos.service';
 import { REGLAS_TALLER } from '../../compartido/reglas-taller';
-import { MensajesService } from '../../jefe/mensajes/mensajes.service';
+import { ChatPortalService } from './chat-portal.service';
 import { ESTADO_PORTAL, PortalService } from '../portal.service';
 
 const DIA = 86_400_000;
@@ -40,9 +40,9 @@ export function enHorario(ahora = new Date()): { abierto: boolean; cuando: strin
   templateUrl: './chat-portal.component.html',
   styleUrls: ['./chat-portal.component.css'],
 })
-export class ChatPortalComponent implements AfterViewChecked {
+export class ChatPortalComponent implements AfterViewChecked, OnDestroy {
   private readonly portal = inject(PortalService);
-  private readonly mensajes = inject(MensajesService);
+  protected readonly chat = inject(ChatPortalService);
   private readonly folio = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('folio') ?? '')), { initialValue: '' });
   private readonly lista = viewChild<ElementRef<HTMLElement>>('lista');
   private ultimoLargo = 0;
@@ -54,7 +54,7 @@ export class ChatPortalComponent implements AfterViewChecked {
   protected readonly texto = signal('');
   protected readonly horario = enHorario();
   protected readonly horas = `${REGLAS_TALLER.chatAbre}:00 a ${REGLAS_TALLER.chatCierra}:00`;
-  protected readonly disponible = this.mensajes.disponible;
+  protected readonly disponible = this.chat.disponible;
 
   protected readonly orden = computed(() => this.portal.ordenDe(this.folio()) ?? null);
   protected readonly estado = computed(() => {
@@ -68,27 +68,28 @@ export class ChatPortalComponent implements AfterViewChecked {
   /** Mensajes agrupados por día; los del cliente dicen "Leído" si el jefe ya contestó después. */
   protected readonly dias = computed(() => {
     const o = this.orden();
-    const c = o ? this.mensajes.conversaciones().find((x) => x.folio === o.folio) : undefined;
-    if (!c) return [];
+    const mensajes = o ? (this.chat.de(o.folio)?.mensajes ?? []) : [];
+    if (!mensajes.length) return [];
     const grupos: { dia: string; mensajes: { de: string; texto: string; hora: string; estado: string; tono?: string }[] }[] = [];
-    c.mensajes.forEach((m, i) => {
+    mensajes.forEach((m, i) => {
       const dia = etiquetaDia(m.fecha);
       if (grupos.at(-1)?.dia !== dia) grupos.push({ dia, mensajes: [] });
-      const contestado = c.mensajes.slice(i + 1).some((x) => x.de !== 'cliente');
+      const contestado = mensajes.slice(i + 1).some((x) => x.de !== 'cliente');
       grupos.at(-1)!.mensajes.push({ de: m.de, texto: m.texto, hora: hora(m.fecha), estado: m.de === 'cliente' ? (contestado ? 'Leído' : 'Enviado') : '', tono: m.tono });
     });
     return grupos;
   });
 
   constructor() {
-    // Al abrir el chat, lo que escribió el jefe queda leído (y deja de salir el aviso P5.4).
-    effect(
-      () => {
-        const o = this.orden();
-        if (o) this.mensajes.marcarLeidos(o.folio);
-      },
-      { allowSignalWrites: true },
-    );
+    // Al abrir el chat se traen los mensajes y lo que escribió el jefe queda leído (deja de salir el aviso P5.4).
+    effect(() => {
+      const folio = this.orden()?.folio ?? null;
+      untracked(() => this.chat.abrir(folio));
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.chat.abrir(null);
   }
 
   ngAfterViewChecked(): void {
@@ -104,7 +105,7 @@ export class ChatPortalComponent implements AfterViewChecked {
     const o = this.orden();
     const t = texto.trim();
     if (!o || !t) return;
-    this.mensajes.escribirCliente(o.folio, o.cliente.nombre, t);
+    this.chat.escribir(o.folio, t);
     this.texto.set('');
   }
 

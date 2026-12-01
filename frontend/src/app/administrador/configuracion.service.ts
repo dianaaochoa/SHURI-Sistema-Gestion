@@ -1,13 +1,21 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Observable, catchError, concat, last, map, of, shareReplay } from 'rxjs';
+
+import { environment } from '../../environments/environment';
+import { mensajeDeError } from '../api/errores-api';
 import { NEGOCIO } from '../cajera/documentos/documentos.service';
 import { AJUSTES_TICKET, AVISOS_CORREO, AVISO_PRIVACIDAD, CLAUSULAS_RECEPCION, Clausula, FORMAS_PAGO_CAJA } from '../compartido/ajustes-documentos';
 import { ReglasTaller } from '../compartido/reglas-taller';
-import { ConfiguracionTallerService, NivelManoObra } from '../jefe/configuracion/configuracion.service';
+import { ConfiguracionTallerService, EnvioConfiguracion, NivelManoObra } from '../jefe/configuracion/configuracion.service';
+import { configuracionDeApi, soloCambios, valoresDeConfiguracion } from './configuracion.api';
 
 export { llenarClausula } from '../compartido/ajustes-documentos';
 export type { Clausula } from '../compartido/ajustes-documentos';
 
 export interface CajaConfig {
+  /** id en cash_registers (con la API). */
+  id?: number;
   nombre: string;
   ubicacion: string;
   fondo: number;
@@ -17,6 +25,8 @@ export interface CajaConfig {
 
 export interface MensajeAuto {
   id: string;
+  /** Código en message_templates (con la API). */
+  codigo?: string;
   nombre: string;
   cuando: string;
   portal: boolean;
@@ -79,11 +89,15 @@ const copia = <T>(v: T): T => structuredClone(v);
 
 /**
  * AD9 · Configuración del negocio. Todas las pestañas editan un borrador que se guarda junto con "Guardar cambios".
- * Simulado en memoria: al conectar la API se guardará en el servidor.
+ * Con sesión del personal se lee de GET /settings (lo carga ConfiguracionTallerService) y se aplica a lo que
+ * imprimen los documentos; el administrador guarda con PUT /settings, PUT /cash-registers/{id} y
+ * PUT /message-templates/{código}. Sin sesión, datos de prueba.
  */
 @Injectable({ providedIn: 'root' })
 export class ConfiguracionService {
   private readonly taller = inject(ConfiguracionTallerService);
+  private readonly http = inject(HttpClient);
+  private readonly api = environment.apiUrl;
   /** Borrador del tabulador y las reglas del taller (los mismos de J9). */
   readonly niveles = signal<NivelManoObra[]>(copia(this.taller.niveles()));
   readonly reglas = signal<ReglasTaller>({ ...this.taller.reglas() });
@@ -91,6 +105,25 @@ export class ConfiguracionService {
   readonly borrador = signal<Configuracion>(copia(DEMO));
   /** "Conexión verificada · último correo…" (AD9.7). */
   readonly pruebaCorreo = signal<string>('');
+
+  constructor() {
+    // Lo que llega de la API reemplaza lo guardado (y el borrador si no se estaba editando)
+    effect(() => {
+      const r = this.taller.respuesta();
+      untracked(() => {
+        if (!r) return;
+        const editando = this.pendientes().length > 0;
+        const c = configuracionDeApi(r, this.guardada());
+        this.guardada.set(c);
+        if (!editando) {
+          this.borrador.set(copia(c));
+          this.niveles.set(copia(this.taller.niveles()));
+          this.reglas.set({ ...this.taller.reglas() });
+        }
+        this.aplicar(c);
+      });
+    });
+  }
 
   /** Secciones con cambios sin guardar. */
   readonly pendientes = computed(() => {
@@ -129,14 +162,56 @@ export class ConfiguracionService {
     this.reglas.set({ ...this.taller.reglas() });
   }
 
-  /** Guarda todo; regresa lo que cambió del taller (para la bitácora de J9 y AD8). */
-  guardar(por: string): string[] {
-    const delTaller = this.pendientes().includes('taller') ? this.taller.guardar(this.niveles(), this.reglas(), por) : [];
+  /**
+   * Guarda todo; regresa lo que cambió del taller (para la bitácora de J9 y AD8) y, con la API,
+   * el envío al servidor (null si se guardó; el mensaje de error si no).
+   */
+  guardar(por: string): { delTaller: string[]; envio: EnvioConfiguracion } {
+    const taller = this.pendientes().includes('taller') ? this.taller.guardar(this.niveles(), this.reglas(), por) : { cambios: [], envio: of(null) };
     this.niveles.set(copia(this.taller.niveles()));
     this.reglas.set({ ...this.taller.reglas() });
+    const antes = this.guardada();
     const c = copia(this.borrador());
     this.guardada.set(c);
     this.borrador.set(copia(c));
+    this.aplicar(c);
+    return { delTaller: taller.cambios, envio: this.enviar(antes, c, taller.envio) };
+  }
+
+  /** PUT de lo que cambió: claves de settings, cada caja y cada mensaje automático. */
+  private enviar(antes: Configuracion, c: Configuracion, delTaller: EnvioConfiguracion): EnvioConfiguracion {
+    if (!this.taller.respuesta()) return delTaller;
+    const peticiones: Observable<unknown>[] = [delTaller.pipe(map((e) => { if (e) throw new Error(e); return e; }))];
+    const valores = soloCambios(valoresDeConfiguracion(antes), valoresDeConfiguracion(c));
+    if (Object.keys(valores).length) peticiones.push(this.http.put(`${this.api}/settings`, { values: valores }));
+    for (const caja of c.cajas) {
+      const previa = antes.cajas.find((x) => x.id === caja.id);
+      if (caja.id && JSON.stringify(previa) !== JSON.stringify(caja))
+        peticiones.push(this.http.put(`${this.api}/cash-registers/${caja.id}`, { name: caja.nombre, location: caja.ubicacion || null, default_opening_amount: caja.fondo, shifts: caja.turnos || null, terminal: caja.terminal || null }));
+    }
+    for (const m of c.mensajes) {
+      const previo = antes.mensajes.find((x) => x.id === m.id);
+      if (m.codigo && JSON.stringify(previo) !== JSON.stringify(m))
+        peticiones.push(this.http.put(`${this.api}/message-templates/${m.codigo}`, { via_portal: m.portal, via_email: m.correo, is_active: m.activo, body: m.texto }));
+    }
+    const r = concat(...peticiones).pipe(
+      last(),
+      map(() => {
+        this.taller.cargar();
+        return null;
+      }),
+      catchError((e) => {
+        this.taller.cargar();
+        return of(e instanceof Error ? e.message : mensajeDeError(e));
+      }),
+      shareReplay(1),
+    );
+    r.subscribe();
+    return r;
+  }
+
+  /** Lo que leen los documentos impresos, las facturas y los correos (C11, AD6, P6). */
+  private aplicar(c: Configuracion): void {
     Object.assign(EMISOR_FISCAL, { rfc: c.fiscal.rfc, razonSocial: c.fiscal.razonSocial, regimen: c.fiscal.regimen, cp: c.fiscal.cp, serie: c.fiscal.serie, autofactura: c.fiscal.autofactura });
     // Lo que leen los documentos impresos (C11).
     Object.assign(AJUSTES_TICKET, c.ticket);
@@ -154,6 +229,5 @@ export class ConfiguracionService {
       telefono: c.negocio.telefono,
       direccionCorta: `${marca.trim()} · ${c.negocio.direccion.split(',').slice(0, 2).join(',')}`,
     });
-    return delTaller;
   }
 }

@@ -1,0 +1,75 @@
+# Blueprint de Render para la API de SHURI (render.com → New → Blueprint).
+# Los valores con `sync: false` son secretos: Render los pide al crear el servicio
+# y nunca se guardan en el repositorio.
+services:
+  - type: web
+    name: shuri-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/security-questions
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: SHURI
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        value: https://shuri-api.onrender.com
+      - key: APP_TIMEZONE
+        value: America/Mexico_City
+      - key: TRUSTED_PROXIES
+        value: "*"
+      - key: FRONTEND_URL
+        sync: false
+      - key: PORTAL_URL
+        sync: false
+      - key: STAFF_LOGIN_URL
+        sync: false
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL_CA_CERT
+        sync: false
+      - key: DB_TIMEZONE
+        value: "-06:00"
+      - key: CACHE_DRIVER
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: SESSION_DRIVER
+        value: array
+      - key: MAIL_MAILER
+        value: smtp
+      - key: MAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_ENCRYPTION
+        value: tls
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: SHURI Reparaciones y Ventas

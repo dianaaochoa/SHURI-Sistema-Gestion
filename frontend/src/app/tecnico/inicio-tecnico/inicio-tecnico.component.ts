@@ -96,7 +96,7 @@ export class InicioTecnicoComponent {
     const avisos: Aviso[] = [];
     for (const h of this.refacciones.historial()) {
       if (!h.texto.endsWith(`entregada a ${nombre}`)) continue;
-      avisos.push({ icono: 'menu/package', titulo: 'Refacción entregada', detalle: h.texto.split(' · ')[0], fecha: h.fecha, folio: h.texto.match(/#\d+/)?.[0] });
+      avisos.push({ icono: 'menu/package', titulo: 'Refacción entregada', detalle: h.texto.split(' · ')[0], fecha: h.fecha, folio: h.texto.match(/#[\w-]+/)?.[0] });
     }
     for (const s of this.refacciones.solicitudes()) {
       if (s.tecnico === nombre && s.estado === 'rechazada') avisos.push({ icono: 'menu/package', titulo: `Jefe rechazó ${s.id}`, detalle: `${s.nombre} para ${s.orden}`, fecha: s.fecha, folio: s.orden });

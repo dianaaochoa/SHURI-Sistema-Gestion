@@ -54,14 +54,14 @@ class PartRequestController extends Controller
     /** GET /my/part-requests?status= — T5 mis solicitudes */
     public function mine(Request $request): AnonymousResourceCollection
     {
-        $status = $request->validate(['status' => ['nullable', 'in:pending,delivered,rejected,cancelled,ordered']])['status'] ?? null;
+        $data = $this->validateListing($request);
 
         return PartRequestResource::collection(
-            PartRequest::with(['product', 'serviceOrder', 'handledBy'])
+            PartRequest::with(['product', 'serviceOrder', 'technician', 'handledBy'])
                 ->where('technician_id', $request->user()->id)
-                ->when($status, fn ($q) => $q->where('status', $status))
+                ->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
                 ->latest('id')
-                ->paginate(30)
+                ->paginate($data['per_page'] ?? 30)
         );
     }
 
@@ -79,7 +79,7 @@ class PartRequestController extends Controller
     /** GET /my/order-parts — piezas que le entregaron, para devolver lo que no usó */
     public function myParts(Request $request): JsonResponse
     {
-        $parts = OrderPart::with(['product:id,sku,name', 'serviceOrder:id,folio'])
+        $parts = OrderPart::with(['product:id,sku,name', 'serviceOrder:id,folio', 'partRequest:id,folio', 'partReturns'])
             ->where('technician_id', $request->user()->id)
             ->whereColumn('returned_quantity', '<', 'quantity')
             ->latest('id')
@@ -110,14 +110,14 @@ class PartRequestController extends Controller
     /** GET /part-requests?status=pending — J5 solicitudes, urgentes primero */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $status = $request->validate(['status' => ['nullable', 'in:pending,delivered,rejected,cancelled,ordered']])['status'] ?? null;
+        $data = $this->validateListing($request);
 
         return PartRequestResource::collection(
             PartRequest::with(['product', 'serviceOrder', 'technician', 'handledBy'])
-                ->when($status, fn ($q) => $q->where('status', $status))
+                ->when($data['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
                 ->orderByRaw("urgency = 'urgent' DESC")
                 ->oldest('id')
-                ->paginate(30)
+                ->paginate($data['per_page'] ?? 30)
         );
     }
 
@@ -156,7 +156,7 @@ class PartRequestController extends Controller
     {
         $status = $request->validate(['status' => ['nullable', 'in:pending,received,rejected']])['status'] ?? 'pending';
 
-        $returns = PartReturn::with(['orderPart.product', 'orderPart.serviceOrder', 'technician', 'receivedBy'])
+        $returns = PartReturn::with(['orderPart.product', 'orderPart.serviceOrder', 'orderPart.partRequest', 'technician', 'receivedBy'])
             ->where('status', $status)
             ->oldest('id')
             ->get();
@@ -180,6 +180,19 @@ class PartRequestController extends Controller
         ]);
     }
 
+    /**
+     * Filtros del listado de solicitudes: estado y tamaño de página (la pantalla pide todas).
+     *
+     * @return array{status?: string|null, per_page?: int|null}
+     */
+    private function validateListing(Request $request): array
+    {
+        return $request->validate([
+            'status' => ['nullable', 'in:pending,delivered,rejected,cancelled,ordered'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:500'],
+        ]);
+    }
+
     private function findRequest(string $folio): PartRequest|JsonResponse
     {
         return PartRequest::with('serviceOrder')->where('folio', $folio)->first()
@@ -192,9 +205,12 @@ class PartRequestController extends Controller
         return [
             'id' => $part->id,
             'service_order_folio' => $part->serviceOrder?->folio,
+            'part_request_folio' => $part->partRequest?->folio,
             'product' => ['id' => $part->product_id, 'sku' => $part->product?->sku, 'name' => $part->product?->name],
             'quantity' => $part->quantity,
             'returned_quantity' => $part->returned_quantity,
+            // Ya devuelta por el técnico pero aún sin recibir por el jefe
+            'pending_return_quantity' => (int) $part->partReturns->where('status', 'pending')->sum('quantity'),
             'unit_price' => (float) $part->unit_price,
             'subtotal' => (float) $part->subtotal,
             'delivered_at' => $part->created_at?->toIso8601String(),
@@ -211,7 +227,10 @@ class PartRequestController extends Controller
             'reason' => $return->reason,
             'condition' => $return->condition,
             'returns_to_stock' => (bool) $return->returns_to_stock,
+            'order_part_id' => $return->order_part_id,
+            'part_request_folio' => $return->orderPart?->partRequest?->folio,
             'product' => $return->orderPart?->product?->name,
+            'sku' => $return->orderPart?->product?->sku,
             'service_order_folio' => $return->orderPart?->serviceOrder?->folio,
             'technician' => $return->technician?->name,
             'received_by' => $return->receivedBy?->name,

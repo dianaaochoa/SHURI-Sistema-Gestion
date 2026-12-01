@@ -26,6 +26,9 @@ import { Devolucion, ESTADOS_PIEZA, EstadoPieza, RefaccionesService } from '../r
             </label>
           }
         </fieldset>
+        @if (errorServidor(); as mensaje) {
+          <p class="aviso aviso--error" role="alert">No se recibió: {{ mensaje }}</p>
+        }
         <div class="modal__acciones">
           <button type="button" class="boton boton--contorno boton--44" (click)="cerrar.emit()">Cancelar</button>
           <button type="button" class="boton boton--primario boton--44" (click)="confirmar()"><img src="assets/inventario/check-14-blanco.svg" width="16" height="16" alt="" />Confirmar recepción</button>
@@ -52,6 +55,7 @@ export class RecibirDevolucionComponent {
   protected readonly estados = ESTADOS_PIEZA;
   protected readonly opciones: EstadoPieza[] = ['nueva', 'abierta', 'danada'];
   protected readonly elegido = signal<EstadoPieza | null>(null);
+  protected readonly errorServidor = signal<string | null>(null);
   protected readonly estado = computed(() => this.elegido() ?? this.devolucion().segunTecnico);
 
   protected detalle(e: EstadoPieza): string {
@@ -60,11 +64,18 @@ export class RecibirDevolucionComponent {
 
   protected confirmar(): void {
     const d = this.devolucion();
-    this.servicio.recibirDevolucion(d.id, this.estado(), this.jefe);
-    this.recibida.emit(
-      this.estado() === 'danada'
-        ? `${d.id} · ${d.nombre} recibida dañada: no regresa al stock y queda reportada`
-        : `${d.id} · ${d.nombre} regresó al inventario (${ESTADOS_PIEZA[this.estado()].texto.toLowerCase()})`,
-    );
+    const estado = this.estado();
+    this.errorServidor.set(null);
+    this.servicio.recibirDevolucion(d.id, estado, this.jefe).subscribe((r) => {
+      if (!r.ok) {
+        this.errorServidor.set(r.mensaje);
+        return;
+      }
+      this.recibida.emit(
+        estado === 'danada'
+          ? `${d.id} · ${d.nombre} recibida dañada: no regresa al stock y queda reportada`
+          : `${d.id} · ${d.nombre} regresó al inventario (${ESTADOS_PIEZA[estado].texto.toLowerCase()})`,
+      );
+    });
   }
 }

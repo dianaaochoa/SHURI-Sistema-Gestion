@@ -16,6 +16,8 @@ export interface Apartado {
 }
 
 export interface ProductoInventario {
+  /** Id en la API (los de prueba no lo tienen). */
+  id?: number;
   sku: string;
   nombre: string;
   categoria: string;
@@ -87,6 +89,9 @@ export interface LineaPedido {
   costo: number;
   /** Orden para la que se aparta la pieza. */
   orden?: string;
+  /** Renglón del pedido en la API (para recibirlo) y su descripción si no tiene SKU. */
+  itemId?: number;
+  descripcion?: string;
 }
 
 export interface Pedido {
@@ -130,6 +135,11 @@ export interface Entrada {
   nota?: string;
   /** Piezas del pedido que no llegaron (J5.4 "Recibido parcial"). */
   faltan?: number;
+  // ---- Cuenta por pagar en la API (AD5) ----
+  pagado?: number;
+  saldo?: number;
+  /** ISO: cuándo vence el crédito. */
+  vence?: string;
 }
 
 // ---------- Ajustes (C7.4) ----------

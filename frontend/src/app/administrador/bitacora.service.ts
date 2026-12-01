@@ -1,4 +1,6 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { environment } from '../../environments/environment';
 import { AuthService } from '../acceso/auth.service';
 import { CajaService } from '../cajera/caja.service';
 import { CorteService } from '../cajera/corte/corte.service';
@@ -25,7 +27,10 @@ export type TipoAccion =
   | 'corte'
   | 'usuario'
   | 'permisos'
-  | 'configuracion';
+  | 'configuracion'
+  | 'devolucion'
+  | 'acceso'
+  | 'otro';
 
 /** Cómo se ve cada acción (Figma AD8.1). */
 export const ACCIONES: Record<TipoAccion, { texto: string; tono: string }> = {
@@ -44,7 +49,71 @@ export const ACCIONES: Record<TipoAccion, { texto: string; tono: string }> = {
   usuario: { texto: 'Cambio de usuario', tono: 'info' },
   permisos: { texto: 'Permisos por rol', tono: 'advertencia' },
   configuracion: { texto: 'Configuración', tono: 'info' },
+  devolucion: { texto: 'Cancelación o devolución', tono: 'peligro' },
+  acceso: { texto: 'Acceso', tono: 'neutro' },
+  otro: { texto: 'Movimiento', tono: 'neutro' },
 };
+
+/** Registro de GET /audit-logs. */
+interface RegistroApi {
+  id: number;
+  module: string;
+  action: string;
+  description: string | null;
+  user: { id: number; name: string; username: string } | null;
+  created_at: string;
+}
+
+/** Cada acción de la API (módulo.acción) → tipo de la etiqueta. */
+const TIPO_DE_ACCION: Record<string, TipoAccion> = {
+  'pos.discount_authorized': 'descuento',
+  'pos.sale_cancelled': 'devolucion',
+  'pos.sale_returned': 'devolucion',
+  'workshop.storage_fee_waived': 'almacenaje',
+  'cash.shift_opened': 'corte',
+  'cash.shift_closed': 'corte',
+  'cash.shift_reviewed': 'corte',
+  'purchasing.purchase_order_created': 'pedido',
+  'purchasing.purchase_order_sent': 'pedido',
+  'purchasing.purchase_order_cancelled': 'pedido',
+  'purchasing.supplier_paid': 'pago',
+  'users.temporary_password_assigned': 'temporal',
+  'customers.temporary_password': 'temporal',
+  'inventory.stock_adjusted': 'ajuste',
+  'inventory.product_updated': 'precio',
+  'invoicing.invoice_cancelled': 'cancelacion',
+  'invoicing.invoice_replaced': 'cancelacion',
+  'users.role_permissions_updated': 'permisos',
+};
+const TIPO_DE_MODULO: Record<string, TipoAccion> = { users: 'usuario', settings: 'configuracion', auth: 'acceso' };
+
+/** Nombre del módulo y pantalla del administrador donde se ve. */
+const MODULOS: Record<string, { texto: string; ruta?: string }> = {
+  pos: { texto: 'Punto de venta', ruta: '/administrador/ventas-y-utilidad' },
+  cash: { texto: 'Corte', ruta: '/administrador/cortes-de-caja' },
+  workshop: { texto: 'Taller', ruta: '/administrador/taller' },
+  purchasing: { texto: 'Proveedores', ruta: '/administrador/proveedores' },
+  inventory: { texto: 'Inventario', ruta: '/administrador/catalogo-y-precios' },
+  invoicing: { texto: 'Facturación', ruta: '/administrador/facturacion' },
+  users: { texto: 'Usuarios', ruta: '/administrador/usuarios-y-permisos' },
+  customers: { texto: 'Clientes' },
+  settings: { texto: 'Configuración', ruta: '/administrador/configuracion' },
+  auth: { texto: 'Acceso' },
+};
+
+function registroDeApi(r: RegistroApi): RegistroBitacora {
+  const tipo = TIPO_DE_ACCION[`${r.module}.${r.action}`] ?? TIPO_DE_MODULO[r.module] ?? 'otro';
+  const modulo = MODULOS[r.module] ?? { texto: r.module };
+  return {
+    id: `api-${r.id}`,
+    fecha: r.created_at,
+    nombre: r.user?.name ?? 'Sistema',
+    tipo,
+    detalle: r.description ?? r.action,
+    modulo: modulo.texto,
+    ruta: modulo.ruta,
+  };
+}
 
 export interface RegistroBitacora {
   id: string;
@@ -115,6 +184,32 @@ function demoHistorial(): RegistroBitacora[] {
 @Injectable({ providedIn: 'root' })
 export class BitacoraService {
   private readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  /** Con audit.view la bitácora es la de la API (GET /audit-logs): la escribe el servidor en cada acción. */
+  private readonly desdeApi = signal(false);
+  readonly conApi = this.desdeApi.asReadonly();
+  private readonly registrosApi = signal<RegistroBitacora[]>([]);
+
+  constructor() {
+    effect(() => {
+      const sesion = this.auth.sesion();
+      untracked(() => {
+        if (sesion?.id !== undefined && (sesion.permisos ?? []).includes('audit.view')) this.cargar();
+        else this.desdeApi.set(false);
+      });
+    });
+  }
+
+  /** GET /audit-logs: las 500 acciones más recientes. */
+  cargar(): void {
+    this.http.get<{ data: RegistroApi[] }>(`${environment.apiUrl}/audit-logs`, { params: { per_page: 500 } }).subscribe({
+      next: (r) => {
+        this.registrosApi.set(r.data.map(registroDeApi));
+        this.desdeApi.set(true);
+      },
+      error: () => undefined,
+    });
+  }
   private readonly inventario = inject(InventarioService);
   private readonly proveedores = inject(ProveedoresService);
   private readonly facturacion = inject(FacturacionService);
@@ -128,12 +223,18 @@ export class BitacoraService {
 
   /** Agrega una acción con la persona de la sesión (solo agrega; nunca edita ni borra). */
   registrar(tipo: TipoAccion, detalle: string, modulo: string, ruta?: string): void {
+    // Con la API el servidor ya lo anotó: se vuelve a leer
+    if (this.desdeApi()) {
+      setTimeout(() => this.cargar(), 800);
+      return;
+    }
     const nombre = this.auth.sesion()?.nombre ?? 'Sistema';
     this.propios.update((lista) => [{ id: `r${++this.consecutivo}`, fecha: new Date().toISOString(), nombre, tipo, detalle, modulo, ruta }, ...lista]);
   }
 
   /** Todas las acciones, de la más reciente a la más antigua. */
   readonly registros = computed<RegistroBitacora[]>(() => {
+    if (this.desdeApi()) return this.registrosApi();
     const lista: RegistroBitacora[] = [...this.propios()];
     const de = (id: string, r: Omit<RegistroBitacora, 'id'>) => lista.push({ id, ...r });
 

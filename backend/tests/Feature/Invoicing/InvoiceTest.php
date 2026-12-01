@@ -178,6 +178,11 @@ class InvoiceTest extends TestCase
         $newId = Invoice::where('number', 2)->value('id');
         $this->assertSame($newId, $sale->fresh()->invoice_id);
 
+        // La lista (AD6.1) trae las ventas de cada factura y quién sustituyó a la anterior
+        $this->as($this->admin, 'GET', '/api/v1/invoices?per_page=500')
+            ->assertJsonPath('data.0.sales.0.folio', $sale->folio)
+            ->assertJsonPath('data.1.replaced_by', 'A-2');
+
         // Cancelar sin relación: la venta queda libre para facturarse otra vez
         $this->as($this->admin, 'POST', "/api/v1/invoices/{$newId}/cancel", ['reason' => '01'])
             ->assertUnprocessable()->assertJsonValidationErrors('reason');
