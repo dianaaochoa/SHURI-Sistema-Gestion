@@ -4,7 +4,7 @@ Registro vivo de lo que se construye en el frontend (Angular 17). Se actualiza *
 
 - **Diseño fuente:** [Figma · SHURI](https://www.figma.com/design/wUFXid6RcC3a6H9iEdokWi/Untitled) (exportes en [`docs/diseno/`](../docs/diseno/README.md))
 - **Rama de trabajo:** `feature/frontend-ui`
-- **Última actualización:** 30 nov 2026 (esta rama quedó igual a `main` v0.4.0 más lo último de `feature/backend`; el sistema corre completo con la API de Laravel)
+- **Última actualización:** 30 nov 2026 (documentación de pruebas del frontend para la Unidad 4: 66 pruebas unitarias, pruebas E2E con Playwright, revisión de diseño adaptativo y manual de usuario)
 
 ---
 
@@ -2188,3 +2188,19 @@ Reglas tomadas del [README principal](../README.md) (sección 12) y de [`.github
   - `gael` → código del log → `/administrador/inicio` (“Buenas noches, Gael”)
   - Usuarios y permisos lista los 6 usuarios de la base (gael como Super usuario); Catálogo y precios muestra los productos de `CatalogoProductosSeeder`
   - `ng build` sin errores; aviso de tamaño (paquete inicial 511.2 kB contra 500 kB); sin errores en consola
+
+### 30 nov 2026 · Documentación y pruebas del frontend (rúbrica de la Unidad 4)
+- Pedido del usuario: revisar en la rúbrica de la Unidad 4 qué documentación le toca como frontend y hacerla. **Sin commit ni push** (pedido del usuario).
+- Según el plan de pruebas (§3, §7 y §11), a Félix le tocan: pruebas unitarias de Angular, pruebas E2E con Playwright y la revisión de diseño adaptativo (CP-UI-01). Se agregó el manual de usuario (criterio de la rúbrica sin responsable).
+- **Unitarias (Jasmine + Karma):** 8 archivos `*.spec.ts` nuevos (token, errores e interceptor de la API, `AuthService`, pantalla de inicio de sesión, guards de `app.routes`, `PermisosService` y utilidades: formatos, reglas de contraseña, navegación, totales del POS, Excel y QR). **66 de 66** aprobadas; cobertura global de líneas 26.5 % y 70–100 % en las clases principales.
+- **E2E:** `playwright.config.ts` (Chrome instalado), `e2e/apoyo.ts` (lee el código MFA y la contraseña temporal del log) y 4 archivos con CP-E2E-01, CP-E2E-02, CP-MFA-07, CP-SES-06, CP-REC-07, CP-SEG-11 y CP-E2E-03 (`test.fixme`). Script `npm run e2e`. La instalación de `@playwright/test` quedó bloqueada en el equipo: los 6 flujos se ejecutaron paso a paso en el navegador contra la API local y se verificaron en la base de datos.
+- **CP-UI-01:** cajera, acceso y portal medidos en 360, 768, 1366 y 1920 px; solo el punto de venta a 360 px se desplaza 11 px.
+- **Defectos nuevos:** BUG-24 (el enlace "Entrar con mi contraseña temporal" no llena el usuario) y BUG-25 (punto de venta a 360 px). Ambos de severidad baja y abiertos.
+- **Documentos:** `docs/pruebas/pruebas-frontend.md` y `docs/manual-de-usuario.md` (nuevos); actualizados el plan de pruebas, los casos de prueba (103 de 107 aprobados), el registro de defectos (25), el índice de `docs/pruebas` y el README.
+
+### 1 dic 2026 · Playwright instalado y E2E corriendo
+- Pedido del usuario: instalar Playwright. **Sin commit ni push.**
+- `@playwright/test` 1.49.1 en `devDependencies` (usa el Chrome instalado: no descarga navegadores).
+- Ajustes a los scripts tras la primera corrida: etiqueta exacta de "Nueva contraseña", "Cerrar todas las demás" con cualquier número, esperar el modal de abrir turno, agregar con el botón "Agregar" cuando llega el resultado y esperar la respuesta de `POST /sales`.
+- `php artisan serve` atiende una petición a la vez y las pruebas quedaban detrás de la cola de la pantalla anterior: `esperarApiLibre` en `e2e/apoyo.ts`, esperas de 30 s y 1 reintento en `playwright.config.ts`.
+- Resultado sobre base recién sembrada: **9 de 9 aprobadas en 8.5 min, sin reintentos**; CP-E2E-03 sigue pendiente. Documentación actualizada (pruebas-frontend.md, casos, plan, índice y README: 388 pruebas automatizadas).
