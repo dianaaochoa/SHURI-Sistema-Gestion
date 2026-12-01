@@ -6,7 +6,20 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../../acceso/auth.service';
 import { mensajeDeError } from '../../api/errores-api';
 import { CorreosService } from '../../compartido/correos.service';
-import { ExtrasLocales, NIVELES_MANO_OBRA, OrdenApi, POR_ASIGNAR, folioParaApi, ordenDeApi, tecnicoDeApi } from './ordenes.api';
+import { ETAPA_A_API, ExtrasLocales, NIVELES_MANO_OBRA, OrdenApi, POR_ASIGNAR, folioParaApi, ordenDeApi, tecnicoDeApi } from './ordenes.api';
+
+/** Foto ya reducida (data URL JPEG) → archivo para subirla. */
+function blobDeDataUrl(dataUrl: string): Blob {
+  const [cabecera, base64] = dataUrl.split(',');
+  const tipo = /data:([^;]+)/.exec(cabecera)?.[1] ?? 'image/jpeg';
+  const bytes = atob(base64 ?? '');
+  const arreglo = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) arreglo[i] = bytes.charCodeAt(i);
+  return new Blob([arreglo], { type: tipo });
+}
+
+/** La foto se reduce a JPEG en el navegador: el nombre lleva esa extensión. */
+const nombreJpg = (nombre: string, i: number) => `${(nombre || `foto-${i + 1}`).replace(/\.[^.]+$/, '')}.jpg`;
 import type { CORREOS } from '../../compartido/correos';
 import type { FotoOrden } from '../../compartido/fotos-orden/fotos-orden.component';
 import { REGLAS_TALLER } from '../../compartido/reglas-taller';
@@ -1072,9 +1085,9 @@ export class OrdenesService {
       map((r) => {
         const folio = `#${r.data.folio}`;
         const ahora = ahoraIso();
-        // Lo que todavía no tiene endpoint se queda en el navegador con la orden
+        // Las fotos de recepción se suben al servidor ya con el folio; lo que aún no tiene endpoint se queda en el navegador
+        if (datos.fotos?.length) this.subirFotos(folio, 'intake', null, datos.fotos.slice(0, 6));
         this.extras.set(folio, {
-          fotos: datos.fotos?.length ? datos.fotos.slice(0, 6).map((f, i) => ({ ...f, id: `${folio}-${i}`, fecha: ahora, por: r.data.received_by ?? '' })) : undefined,
           metodoAnticipo: datos.anticipo > 0 ? datos.metodoAnticipo.toLowerCase() : undefined,
           contrasena: r.portal_access?.temporary_password,
           contactos: r.email_sent ? [{ fecha: ahora, texto: 'Acceso al portal enviado por correo' }] : [],
@@ -1229,7 +1242,38 @@ export class OrdenesService {
     return cambiadas;
   }
 
+  /**
+   * Sube fotos al servidor (POST /service-orders/{folio}/photos) y vuelve a traer la orden,
+   * así las ve todo el personal: las de caja el técnico y las del técnico el jefe y la caja.
+   */
+  private subirFotos(folio: string, tipo: 'intake' | 'evidence' | 'warranty', etapa: EtapaFoto | null, fotos: { url: string; nombre: string }[]): Observable<ResultadoOrden> {
+    const datos = new FormData();
+    datos.append('type', tipo);
+    if (etapa) datos.append('stage', ETAPA_A_API[etapa]);
+    fotos.forEach((f, i) => datos.append('photos[]', blobDeDataUrl(f.url), nombreJpg(f.nombre, i)));
+    return this.enviar(
+      this.http.post(`${this.api}/service-orders/${folioParaApi(folio)}/photos`, datos).pipe(
+        switchMap(() => this.recargar(folio)),
+        map((orden) => ({ ok: true as const, orden, mensaje: '' })),
+      ),
+    );
+  }
+
+  /** DELETE /order-photos/{id} y vuelve a traer la orden. */
+  private borrarFotoApi(folio: string, id: string): Observable<ResultadoOrden> {
+    return this.enviar(
+      this.http.delete(`${this.api}/order-photos/${id}`).pipe(
+        switchMap(() => this.recargar(folio)),
+        map((orden) => ({ ok: true as const, orden, mensaje: '' })),
+      ),
+    );
+  }
+
   agregarFotos(folio: string, fotos: { url: string; nombre: string }[], por: string): void {
+    if (this.desdeApi()) {
+      if (fotos.length) this.subirFotos(folio, 'intake', null, fotos);
+      return;
+    }
     const ahora = ahoraIso();
     this.actualizar(folio, (o) => {
       const nuevas = fotos.slice(0, Math.max(0, 6 - (o.fotos?.length ?? 0))).map((f, i) => ({ ...f, id: `${o.folio}-${Date.now()}-${i}`, fecha: ahora, por }));
@@ -1241,6 +1285,10 @@ export class OrdenesService {
   /** Fotos del técnico (diagnóstico, reparación, salida…). Quedan en el historial con su nombre. */
   agregarEvidencias(folio: string, etapa: EtapaFoto, fotos: { url: string; nombre: string }[], por: string): void {
     if (!fotos.length) return;
+    if (this.desdeApi()) {
+      this.subirFotos(folio, etapa === 'garantia' ? 'warranty' : 'evidence', etapa, fotos);
+      return;
+    }
     const ahora = ahoraIso();
     const marca = Date.now();
     this.actualizar(folio, (o) => {
@@ -1251,6 +1299,10 @@ export class OrdenesService {
   }
 
   quitarEvidencia(folio: string, id: string, por: string): void {
+    if (this.desdeApi()) {
+      this.borrarFotoApi(folio, id);
+      return;
+    }
     const ahora = ahoraIso();
     this.actualizar(folio, (o) => {
       const foto = o.evidencias?.find((f) => f.id === id);
@@ -1260,6 +1312,10 @@ export class OrdenesService {
   }
 
   quitarFoto(folio: string, id: string, por: string): void {
+    if (this.desdeApi()) {
+      this.borrarFotoApi(folio, id);
+      return;
+    }
     const ahora = ahoraIso();
     this.actualizar(folio, (o) =>
       o.fotos?.some((f) => f.id === id) ? { ...o, fotos: o.fotos.filter((f) => f.id !== id), historial: [...o.historial, { fecha: ahora, texto: `Foto de recepción quitada por ${por}` }] } : o,

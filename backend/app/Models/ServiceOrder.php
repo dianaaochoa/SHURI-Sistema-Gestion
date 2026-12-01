@@ -194,6 +194,15 @@ class ServiceOrder extends Model
         return $this->hasMany(InventoryMovement::class, 'service_order_id');
     }
 
+    /** Fotos de la orden para listarlas (sin la imagen, que se descarga aparte). */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(OrderFile::class, 'service_order_id')
+            ->select(OrderFile::LIST_COLUMNS)
+            ->with('user:id,name')
+            ->orderBy('id');
+    }
+
     public function orderFiles(): HasMany
     {
         return $this->hasMany(OrderFile::class, 'service_order_id');
