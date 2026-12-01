@@ -128,6 +128,8 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 | 24 nov 2026 | `ng build` | ✅ Compila (aviso de tamaño del paquete inicial: 598 kB de 500 kB recomendados) |
 | 1 dic 2026 | `php artisan test` (local, MySQL 8) | ✅ **328 pruebas pasan · 1,858 aserciones** |
 | 1 dic 2026 | `ng build --configuration production` | ✅ Compila |
+| 1 dic 2026 | `npm run test:cobertura` (Karma, Edge headless) | ✅ **56 de 56** (incluye el bloqueo "Guardando…" que evita registrar dos veces) · cobertura global 14.5 % de sentencias (los módulos probados: formatos, conversión de órdenes, chat, tokens, interceptor y fotos) |
+| 1 dic 2026 | `npm run e2e` (Playwright, Edge) | ✅ **16 de 16** en 6 min: acceso por rol, contraseña equivocada, MFA con código del correo, bloqueo a los 3 intentos, recuperación con pregunta secreta, rutas seguras (frontend y API), órdenes del técnico y del jefe, recepción de un equipo con anticipo y portal del cliente |
 | 1 dic 2026 | Guía de prueba manual en producción (CPM-07) | ✅ Flujo completo; 10 defectos encontrados y corregidos (BUG-15 a BUG-24) |
 
 Cada ejecución del CI queda en la pestaña **Actions** del repositorio con su registro completo.

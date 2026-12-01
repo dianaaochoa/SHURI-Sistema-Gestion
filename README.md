@@ -998,12 +998,14 @@ La estrategia completa está en [`docs/pruebas/`](docs/pruebas/):
 | Unitarias del backend | PHPUnit | 6 | ✅ |
 | Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 322 | ✅ |
 | Seguridad (incluidas en las anteriores) | PHPUnit | 81+ | ✅ |
-| Unitarias del frontend | Jasmine + Karma | 1 | ✅ |
-| **Total** | | **329** | **✅ 0 fallas · 1,858 verificaciones en el backend** |
+| Unitarias del frontend (formatos, órdenes, chat, tokens, interceptores, bloqueo al guardar, fotos) | Jasmine + Karma | 56 | ✅ |
+| End-to-end en navegador real (acceso, MFA, bloqueo, recuperación, rutas seguras, recepción, portal) | Playwright | 16 | ✅ |
+| **Total** | | **401** | **✅ 0 fallas** |
 
 ```bash
 cd backend && php artisan test                                          # 328 pruebas
-cd frontend && npx ng test --watch=false --browsers=ChromeHeadless       # Karma
+cd frontend && npm run test:cobertura                                    # Karma + reporte de cobertura en coverage/
+cd frontend && npm run e2e                                               # Playwright: base shuri_e2e, API :8010 y Angular :4300
 ```
 
 ## ⚙️ 19. Integración continua (CI)
