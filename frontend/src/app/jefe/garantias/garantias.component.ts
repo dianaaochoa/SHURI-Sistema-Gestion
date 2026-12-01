@@ -34,7 +34,9 @@ export class GarantiasComponent implements OnInit {
   protected readonly aviso = signal<string | null>(null);
 
   private readonly conGarantia = computed(() => this.servicio.ordenes().filter((o) => o.garantia));
-  private readonly de = (etapa: EtapaGarantia) => this.conGarantia().filter((o) => etapaGarantia(o) === etapa);
+  /** "En revisión" también muestra las que pidió el cliente y aún no llegan (con su aviso). */
+  private readonly de = (etapa: EtapaGarantia) =>
+    this.conGarantia().filter((o) => etapaGarantia(o) === etapa || (etapa === 'en-revision' && etapaGarantia(o) === 'por-recibir'));
 
   /** Equipos entregados en los últimos 30 días según el historial de prueba de Estadísticas (C9). */
   private readonly entregadosDemo = historialDemo().slice(-30).reduce((s, d) => s + d.entregados, 0);
@@ -71,7 +73,8 @@ export class GarantiasComponent implements OnInit {
         const vence = venceGarantia(o);
         const dictamen = o.garantia!.decision;
         let rec: { texto: string; tono: string };
-        if (this.vista() === 'en-revision') rec = { texto: 'Revisando', tono: 'neutro' };
+        if (etapaGarantia(o) === 'por-recibir') rec = { texto: 'Falta recibir el equipo en caja', tono: 'advertencia' };
+        else if (this.vista() === 'en-revision') rec = { texto: 'Revisando', tono: 'neutro' };
         else if (this.vista() === 'por-dictaminar') rec = recomendacion(o)!;
         else if (!dictamen) rec = { texto: o.garantia!.dictamen, tono: 'neutro' };
         else if (dictamen.tipo === 'aplica') rec = { texto: o.estado === 'en-garantia' ? 'Aplica · en reparación' : 'Aplica', tono: 'exito' };

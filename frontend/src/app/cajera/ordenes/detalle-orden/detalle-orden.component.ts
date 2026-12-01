@@ -63,6 +63,9 @@ export class DetalleOrdenComponent {
   protected readonly garantia = computed(() => garantiaRestante(this.orden()));
   protected readonly enMostrador = computed(() => ['lista', 'sin-reparacion', 'vencida', 'garantia-lista'].includes(this.orden().estado));
 
+  /** El cliente pidió la garantía en el portal y el equipo todavía no llega: caja lo recibe aquí. */
+  protected readonly garantiaPorRecibir = computed(() => this.orden().estado === 'en-garantia' && this.orden().garantia?.estadoApi === 'requested');
+
   /** Fecha límite para recoger: el plazo de Configuración (J9) desde el aviso de "Listo". */
   protected readonly plazo = diasParaRecoger();
   protected readonly limite = computed(() => {

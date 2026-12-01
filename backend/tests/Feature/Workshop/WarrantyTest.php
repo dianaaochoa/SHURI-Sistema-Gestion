@@ -132,6 +132,30 @@ class WarrantyTest extends TestCase
             ->assertJsonPath('data.request_channel', 'counter');
     }
 
+    public function test_a_portal_request_is_received_at_the_counter_and_then_the_technician_can_report(): void
+    {
+        // El cliente la pide en el portal: el equipo todavía no llega
+        $folio = $this->as($this->customer, 'POST', "/api/v1/portal/orders/{$this->order->folio}/warranty", ['reason' => 'La pantalla dejó de responder.'])
+            ->assertCreated()->assertJsonPath('data.status', 'requested')->json('data.folio');
+
+        // Si el técnico intenta revisar antes, el mensaje dice qué falta
+        $this->as($this->technician, 'POST', "/api/v1/my/warranties/{$folio}/review", ['report' => 'Reporte'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status' => 'El equipo todavía no llega a la sucursal: la caja debe recibirlo antes de revisar la garantía.']);
+
+        // La cajera "recibe en garantía" desde la orden: se recibe la misma solicitud, no se crea otra
+        $this->as($this->cashier, 'POST', "/api/v1/service-orders/{$this->order->folio}/warranties", ['reason' => 'Trae el equipo con funda.'])
+            ->assertSuccessful()
+            ->assertJsonPath('data.folio', $folio)
+            ->assertJsonPath('data.status', 'in_review');
+        $this->assertSame(1, Warranty::where('service_order_id', $this->order->id)->count());
+
+        // Ya en revisión, el técnico de la orden manda su reporte
+        $this->as($this->technician, 'POST', "/api/v1/my/warranties/{$folio}/review", ['report' => 'Defecto de la pieza.'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'awaiting_ruling');
+    }
+
     public function test_without_an_active_technician_the_head_assigns_the_review(): void
     {
         $this->technician->update(['is_active' => false]);
