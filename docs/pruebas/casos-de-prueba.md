@@ -1,6 +1,6 @@
 # 📋 Casos de prueba · SHURI
 
-Casos de prueba de los flujos principales. Cada caso indica la **prueba automatizada** que lo verifica en cada ejecución del CI; el resultado obtenido corresponde a la ejecución del **24 de noviembre de 2026** (313 pruebas aprobadas).
+Casos de prueba de los flujos principales. Cada caso indica la **prueba automatizada** que lo verifica en cada ejecución del CI; el resultado obtenido corresponde a la ejecución del **1 de diciembre de 2026** (328 pruebas aprobadas, 1,858 verificaciones).
 
 **Estados:** ✅ Aprobado · ❌ Fallido · ⏸️ Bloqueado · ⬜ Pendiente
 
@@ -63,6 +63,16 @@ Ruta de las pruebas: `backend/tests/Feature/<Carpeta>/<Archivo>.php`, método `t
 | CP-32 | Factura individual (simulada) | Venta pagada | 1. `POST /invoices` con datos fiscales. | XML con estructura CFDI 4.0 y leyenda de simulación; gasta un timbre. | Igual al esperado | ✅ | `Invoicing/InvoiceTest::cashier_issues_an_individual_invoice_with_the_customer_fiscal_data`, `the_xml_has_the_cfdi_structure_and_the_simulated_legend` |
 | CP-33 | Cambios de configuración quedan auditados | Administrador | 1. `PUT /settings`. 2. `GET /audit-logs`. | El cambio aparece en la bitácora con el valor anterior y el nuevo. | Igual al esperado | ✅ | `Admin/ConfigurationTest::admin_saves_settings_and_each_change_goes_to_the_audit_log` |
 
+### 1.5 Agregados en la versión 1.0.0 (despliegue)
+
+| ID | Descripción | Precondiciones | Pasos | Resultado esperado | Resultado obtenido | Estado | Prueba automatizada |
+|---|---|---|---|---|---|---|---|
+| CP-34 | Las fotos de recepción las ve el técnico | Orden asignada a un técnico | 1. Cajera sube 2 fotos. 2. Técnico abre la orden. 3. Abrir el enlace de la foto sin token. 4. Abrir la foto sin firma. | Las 2 fotos aparecen; con firma abre (200), sin firma `403`. Queda en la bitácora de la orden. | Igual al esperado | ✅ | `Workshop/OrderPhotoTest::reception_photos_from_the_counter_are_seen_by_the_technician` |
+| CP-35 | El técnico solo sube fotos a sus órdenes | Orden de otro técnico | 1. `POST /service-orders/{folio}/photos`. | `403`. Máximo 6 fotos de recepción; solo imágenes. | Igual al esperado | ✅ | `Workshop/OrderPhotoTest::a_technician_cannot_add_photos_to_someone_elses_order`, `reception_photos_are_limited_to_six_and_only_images_are_accepted` |
+| CP-36 | Alta y desactivación de cajas | Administrador; cajera con turno abierto en Caja 01 | 1. Agregar Caja 02. 2. Desactivar Caja 01. 3. Cajera abre turno en una caja desactivada. | Caja 02 creada y disponible; Caja 01 no se desactiva con turno abierto; una caja desactivada no se puede abrir. | Igual al esperado | ✅ | `Admin/ConfigurationTest::admin_adds_a_cash_register_and_cashiers_can_open_it` y 3 más |
+| CP-37 | El jefe manda una foto del avance y el cliente no puede mandar fotos | Conversación de un equipo | 1. Jefe envía foto con pie. 2. Cliente lee el chat. 3. Cliente intenta subir una foto. | El cliente ve la foto; el intento del cliente responde `404`/`403` y no se guarda nada. | Igual al esperado | ✅ | `Chat/ChatTest::the_head_sends_a_progress_photo_and_the_customer_sees_it`, `the_customer_cannot_send_photos_to_the_head` |
+| CP-38 | Correo por la API de Brevo | `MAIL_MAILER=brevo` | 1. Enviar un correo con adjunto. 2. Simular una llave rechazada. | Se llama a `api.brevo.com` con la llave, remitente, destinatario y adjunto; si Brevo rechaza, se registra el error. | Igual al esperado | ✅ | `Mail/BrevoTransportTest` (2 pruebas) |
+
 ---
 
 ## 2. Trazabilidad: pruebas automatizadas por archivo
@@ -80,7 +90,7 @@ Ruta de las pruebas: `backend/tests/Feature/<Carpeta>/<Archivo>.php`, método `t
 | `Admin/UserManagementTest` | 10 | RF-01, RF-14 |
 | `Admin/RolePermissionsTest` | 4 | RF-01 |
 | `Admin/SuperUserTest` | 8 | RF-01 |
-| `Admin/ConfigurationTest` | 6 | RF-09, RF-14 |
+| `Admin/ConfigurationTest` | 11 | RF-09, RF-13, RF-14 |
 | `Admin/ReportTest` | 1 | Reportes (AD2) |
 | `Workshop/ReceptionTest` | 19 | RF-03, RF-06, RF-17 |
 | `Workshop/AssignmentTest` | 14 | RF-04 |
@@ -90,6 +100,7 @@ Ruta de las pruebas: `backend/tests/Feature/<Carpeta>/<Archivo>.php`, método `t
 | `Workshop/WarrantyTest` | 11 | RF-11 |
 | `Workshop/StorageTest` | 8 | RF-09 |
 | `Workshop/CustomerDirectoryTest` | 3 | RF-03 |
+| `Workshop/OrderPhotoTest` | 5 | RF-03, RF-05 (fotos de recepción y evidencias) |
 | `Pos/PosTest` | 16 | RF-02, RF-08, RF-14, RNF-04 |
 | `Pos/ReturnTest` | 6 | Devoluciones y notas de crédito (C3) |
 | `Cash/CashShiftTest` | 14 | RF-13 |
@@ -98,12 +109,13 @@ Ruta de las pruebas: `backend/tests/Feature/<Carpeta>/<Archivo>.php`, método `t
 | `Purchasing/PurchaseTest` | 11 | RF-15 |
 | `Invoicing/InvoiceTest` | 8 | RF-16 |
 | `Portal/PortalTest` | 9 | RF-06, RF-07 |
-| `Chat/ChatTest` | 11 | RF-12 |
+| `Chat/ChatTest` | 14 | RF-12 |
+| `Mail/BrevoTransportTest` | 2 | RF-17 (correos en producción) |
 | `Security/SecurityHeadersTest` | 3 | RNF-01 |
 | `ExampleTest` | 1 | Arranque de la aplicación |
 | `Unit/OrderStatusFlowTest` | 5 | Diagrama de estados (README §14.4) |
 | `Unit/ExampleTest` | 1 | — |
-| **Total** | **313** | |
+| **Total** | **328** | |
 
 ---
 
@@ -119,5 +131,6 @@ Cada pantalla se probó en el navegador contra la API local, con el rol que la u
 | CPM-04 | Técnico | Equipos asignados, banco de trabajo con cronómetro, garantías, refacciones, historial | Funciona contra la API | ✅ |
 | CPM-05 | Administrador | Inicio, reportes, cortes, catálogo y precios, proveedores, facturación, usuarios y permisos, bitácora, configuración | Funciona contra la API | ✅ |
 | CPM-06 | Cliente (portal) | Acceso, mis equipos, seguimiento, aprobar presupuesto, garantía, chat, autofactura, calificación | Funciona contra la API | ✅ |
+| CPM-07 | Todos (producción) | Flujo completo de una reparación en https://shuri-six.vercel.app siguiendo la [guía de prueba manual](guia-de-prueba-manual.md): MFA por correo real, recepción con fotos, asignación, diagnóstico, cotización con fotos, aprobación en el portal, chat con foto del avance, reparación y entrega | Funciona en producción; los defectos encontrados (BUG-15 a BUG-24) quedaron corregidos | ✅ |
 
 **Pasos generales de cada prueba manual:** 1) Levantar `php artisan serve` y `ng serve`. 2) Entrar con un usuario del rol. 3) Hacer la acción en la pantalla. 4) Verificar el cambio en la respuesta de la API (pestaña *Network*) y en la base de datos. 5) Recargar la página y confirmar que el dato persiste.

@@ -7,7 +7,8 @@ Plan de pruebas del sistema SHURI (Laravel 10 + Angular 17 + MySQL 8). Define qu
 | **Este archivo** | Plan de pruebas: objetivos, alcance, tipos, herramientas, entorno, criterios y responsables. |
 | [casos-de-prueba.md](casos-de-prueba.md) | Casos de prueba con ID, precondiciones, pasos, resultado esperado y obtenido, y trazabilidad a las pruebas automatizadas. |
 | [pruebas-de-seguridad.md](pruebas-de-seguridad.md) | Pruebas de autenticación, autorización, tokens, MFA, inyección, XSS, CSRF y fuerza bruta. |
-| [registro-de-defectos.md](registro-de-defectos.md) | Defectos encontrados durante la integración, con severidad, pasos para reproducir y resolución. |
+| [registro-de-defectos.md](registro-de-defectos.md) | Defectos encontrados durante la integración y el despliegue, con severidad, pasos para reproducir y resolución. |
+| [guia-de-prueba-manual.md](guia-de-prueba-manual.md) | Recorrido completo de una reparación, en local y en producción. |
 
 ---
 
@@ -125,5 +126,8 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 | 24 nov 2026 | `php artisan test` (local, MySQL 8) | ✅ **313 pruebas pasan · 1,775 aserciones** |
 | 24 nov 2026 | `ng test --watch=false --browsers=ChromeHeadless` | ✅ 1 de 1 |
 | 24 nov 2026 | `ng build` | ✅ Compila (aviso de tamaño del paquete inicial: 598 kB de 500 kB recomendados) |
+| 1 dic 2026 | `php artisan test` (local, MySQL 8) | ✅ **328 pruebas pasan · 1,858 aserciones** |
+| 1 dic 2026 | `ng build --configuration production` | ✅ Compila |
+| 1 dic 2026 | Guía de prueba manual en producción (CPM-07) | ✅ Flujo completo; 10 defectos encontrados y corregidos (BUG-15 a BUG-24) |
 
 Cada ejecución del CI queda en la pestaña **Actions** del repositorio con su registro completo.

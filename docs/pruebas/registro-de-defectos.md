@@ -1,6 +1,6 @@
 # 🐞 Registro de defectos · SHURI
 
-Defectos encontrados durante la integración del frontend con la API (Sprint 4). Cada uno tiene su severidad, pasos para reproducirlo, causa, resolución y la prueba que evita que regrese.
+Defectos encontrados durante la integración del frontend con la API (Sprint 4, BUG-01 a BUG-14) y durante el despliegue y las pruebas en producción (29 nov – 1 dic, BUG-15 a BUG-24). Cada uno tiene su severidad, pasos para reproducirlo, causa, resolución y la prueba que evita que regrese.
 
 **Severidad:** 🔴 Crítica (pérdida de datos o de dinero, sistema detenido) · 🟠 Alta (dato o importe incorrecto) · 🟡 Media (flujo afectado con salida alterna) · 🟢 Baja (visual o de configuración)
 
@@ -10,11 +10,11 @@ Defectos encontrados durante la integración del frontend con la API (Sprint 4).
 
 | Severidad | Total | Resueltos | Abiertos |
 |---|---:|---:|---:|
-| 🔴 Crítica | 0 | 0 | 0 |
-| 🟠 Alta | 3 | 3 | 0 |
-| 🟡 Media | 6 | 6 | 0 |
-| 🟢 Baja | 5 | 3 | 2 |
-| **Total** | **14** | **12** | **2** |
+| 🔴 Crítica | 2 | 2 | 0 |
+| 🟠 Alta | 4 | 4 | 0 |
+| 🟡 Media | 11 | 11 | 0 |
+| 🟢 Baja | 7 | 5 | 2 |
+| **Total** | **24** | **22** | **2** |
 
 ---
 
@@ -36,6 +36,16 @@ Defectos encontrados durante la integración del frontend con la API (Sprint 4).
 | BUG-12 | Configuración del proyecto | VS Code marcaba **2 errores en `tsconfig.json`** (`rootDir` y `moduleResolution=node10`). | 🟢 Baja | 1. Abrir `frontend/tsconfig.json` en VS Code. | El editor usa TypeScript 6, que pide `rootDir` explícito y declara obsoleto `moduleResolution: node`. | `rootDir: ./src` y `moduleResolution: bundler` (compatibles con TypeScript 5.4 del proyecto). | `ng build` en el CI | ✅ |
 | BUG-13 | Calidad de código | **Laravel Pint marca 55 archivos** existentes (modelos, migraciones y configuración) con detalles de formato. | 🟢 Baja | 1. `vendor/bin/pint --test`. | Archivos generados antes de usar Pint en el flujo de trabajo. | Pendiente: aplicar `vendor/bin/pint` en un commit de solo formato y después agregar `pint --test` al CI. | — | ⏳ |
 | BUG-14 | Rendimiento del frontend | El **paquete inicial pesa 598 kB**, sobre el presupuesto recomendado de 500 kB. | 🟢 Baja | 1. `ng build`: aviso de presupuesto. | Servicios que se cargan al entrar (configuración, notificaciones). | Pendiente: cargar bajo demanda los servicios que solo usa un rol. No bloquea la compilación (el límite de error es 1 MB). | `ng build` en el CI | ⏳ |
+| BUG-15 | Órdenes (C5, C4, T3) | Las **fotos de recepción y del técnico no las veía nadie más**: el técnico veía "no agregó fotos" aunque la cajera sí las subió. | 🟠 Alta | 1. La cajera registra una orden con 2 fotos. 2. El técnico abre la orden en su banco: sin fotos. 3. En la base, `order_files` está vacía. | Las fotos solo se guardaban en la memoria del navegador de quien las tomaba; no existía ruta en la API. | `POST /service-orders/{folio}/photos` y `DELETE /order-photos/{id}`: la imagen se guarda en la base (el disco de Render se borra) y se ve con un enlace firmado que vence. El técnico solo sube a sus órdenes. | `OrderPhotoTest` (5 pruebas) | ✅ |
+| BUG-16 | Chat del portal (P5) | El chat del cliente decía que el jefe de técnicos era **"Jorge López"** (dato de prueba) en lugar del jefe dado de alta. | 🟢 Baja | 1. Dar de alta a "Pao" como jefe. 2. El cliente abre el chat: dice "Jorge López". | El nombre estaba fijo en el frontend (`NEGOCIO.encargado`). | La API manda el nombre del jefe dado de alta junto con la disponibilidad del chat. | `ChatTest::the_portal_shows_the_name_of_the_registered_head_technician` | ✅ |
+| BUG-17 | Configuración (AD9.2) | **"Agregar caja" no guardaba** la caja: desaparecía al recargar, sin error. | 🟡 Media | 1. Configuración → Cajas → Agregar caja → Guardar. 2. Recargar: la caja no está. | La API solo tenía ruta para editar cajas; el frontend no enviaba las cajas nuevas. | `POST /cash-registers`, desactivar en lugar de borrar y bloqueo si la caja tiene turno abierto. | `ConfigurationTest::admin_adds_a_cash_register_and_cashiers_can_open_it` y 3 más | ✅ |
+| BUG-18 | Caja (C1.3) | Al abrir turno se **preseleccionaba el turno por la hora**, no el asignado a la cajera, y el turno **Completo** se mostraba como "Matutino". | 🟡 Media | 1. Asignar a una cajera el turno Matutino. 2. Abrir turno después de las 14:00: sale Vespertino. | La sesión no traía el turno asignado y el frontend no conocía `full_day`. | La sesión incluye `shift`; se preseleccionan el turno y la caja asignados y se agregó "Completo". | `ConfigurationTest::the_session_brings_the_assigned_shift_and_register_and_a_full_day_shift_opens` | ✅ |
+| BUG-19 | Cotización (J3, J4) | Al cotizar, el jefe veía **recuadros vacíos** en lugar de las fotos del diagnóstico (también en re-cotización, sin reparación y garantías). | 🟡 Media | 1. El técnico sube una foto de diagnóstico. 2. El jefe abre Por cotizar → la orden: 3 recuadros con un ícono. | Los recuadros eran de relleno del prototipo y nunca se conectaron a la orden. | Se usa el componente de fotos con las fotos reales de la etapa que corresponde. | Revisión manual (guía de prueba, paso 5) | ✅ |
+| BUG-20 | Órdenes (todas las pantallas) | Lo que agregaba otra persona (fotos, notas, estados) **no aparecía hasta recargar** la página. | 🟡 Media | 1. La cajera agrega fotos. 2. El técnico, con su pantalla abierta, no las ve. | Las órdenes se cargaban una sola vez al iniciar sesión. | Las órdenes se actualizan cada minuto y al volver a la pestaña; si una foto no se guarda, se muestra el motivo. | Revisión manual (guía de prueba) | ✅ |
+| BUG-21 | Correo (producción) | En Render **no salía ningún correo**: sin código MFA nadie podía entrar. | 🔴 Crítica | 1. Desplegar con `MAIL_MAILER=smtp`. 2. Iniciar sesión: el código nunca llega. | El plan gratuito de Render bloquea los puertos SMTP (25, 465 y 587). | Transporte `brevo` por la API HTTP de Brevo (puerto 443). | `BrevoTransportTest` (2 pruebas) | ✅ |
+| BUG-22 | Correo (producción) | "**No pudimos enviar el código a tu correo**" al iniciar sesión en producción. | 🔴 Crítica | 1. Iniciar sesión en producción. 2. `sent_emails.error`: *unrecognised IP address*. | Brevo solo acepta envíos desde IP autorizadas y la de Render no estaba. | Se autorizaron las IP de salida de Render en Brevo. El motivo quedó registrado en `sent_emails`, lo que permitió diagnosticarlo. | Revisión en producción (README §20.5) | ✅ |
+| BUG-23 | Seeders | `php artisan db:seed` **fallaba al correrlo por segunda vez** (llave duplicada en `roles`). | 🟡 Media | 1. `migrate:fresh --seed`. 2. `db:seed` otra vez: *Duplicate entry '1' for key 'roles.PRIMARY'*. | `CatalogSeeder` inserta catálogos con ids fijos. | `DatabaseSeeder` omite los catálogos si ya existen; los seeders nuevos solo agregan lo que falta. | Revisión manual (`db:seed` dos veces) | ✅ |
+| BUG-24 | Chat del portal (P5) | El botón de cámara del cliente **solo mandaba el texto "Foto adjunta: nombre.jpg"**, sin la foto. | 🟢 Baja | 1. En el chat del portal, elegir una foto. 2. El jefe recibe solo el texto. | Botón del prototipo sin conexión con la API. | Por regla del negocio, solo el jefe manda fotos: se quitó el botón del cliente y la API no tiene ruta para que el cliente suba fotos. | `ChatTest::the_customer_cannot_send_photos_to_the_head` | ✅ |
 
 ---
 

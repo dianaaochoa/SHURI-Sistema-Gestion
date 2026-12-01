@@ -52,6 +52,9 @@
 18. [Pruebas](#-18-pruebas)
 19. [Integración continua (CI)](#-19-integración-continua-ci)
 20. [Despliegue en producción](#-20-despliegue-en-producción)
+21. [Monitoreo y logging](#-21-monitoreo-y-logging)
+22. [Proceso de liberación (release)](#-22-proceso-de-liberación-release)
+23. [Documentación de usuario](#-23-documentación-de-usuario)
 
 ---
 
@@ -253,7 +256,7 @@ Una tarea se considera terminada cuando:
 | **Sprint 3** | 26 oct – 08 nov | Punto de Venta con liquidación de servicios, caja con cortes, cotizaciones, garantías y compras a proveedores. | Félix, Brisa |
 | **Sprint 4** | 09 nov – 22 nov | Portal del cliente (aprobación de presupuestos, garantía, chat), correos automáticos, facturación, pruebas de integración y cierre. | Félix, Diana, Brisa |
 
-### 7.7 Avance del proyecto (corte: 20 de octubre de 2026)
+### 7.7 Avance del proyecto (corte: 1 de diciembre de 2026 · versión 1.0.0)
 
 | Entregable | Estado | Evidencia | Responsable |
 |---|---|---|---|
@@ -261,11 +264,16 @@ Una tarea se considera terminada cuando:
 | Repositorio, flujo de trabajo y plantillas de PR | ✅ Terminado | [Sección 12](#-12-flujo-de-trabajo-workflow), [`.github/`](.github/) | Diana |
 | Prototipo de alta fidelidad (6 módulos + sistema de diseño) | ✅ Terminado | [Sección 9](#-9-prototipado-y-wireframes), [`docs/diseno/`](docs/diseno/) | Félix |
 | Diagrama de casos de uso | ✅ Terminado | [Sección 14.2](#142-diagrama-de-casos-de-uso-uml) | Félix |
-| Modelo de datos: DER y diccionario (51 tablas) | ✅ Terminado | [Sección 14.3](#143-diagrama-entidad-relación-der), [Sección 15](#-15-diccionario-de-datos) | Brisa |
+| Modelo de datos: DER y diccionario | ✅ Terminado | [Sección 14.3](#143-diagrama-entidad-relación-der), [Sección 15](#-15-diccionario-de-datos) | Brisa |
 | `.gitignore` y configuración de seguridad del repositorio | ✅ Terminado | [Sección 13](#-13-configuración-del-entorno-de-versiones) | Brisa, Diana |
-| Migraciones y seeders en Laravel | 🔄 En curso | `backend/database/migrations/` | Brisa |
-| Maquetación de vistas en Angular | 🔄 En curso | `frontend/src/app/` | Félix |
-| API REST, autenticación y RBAC | ⏳ Pendiente (Sprint 2–3) | — | Brisa, Diana |
+| Migraciones, vistas, triggers, procedimientos y seeders | ✅ Terminado | [`backend/database/`](backend/database/) | Brisa |
+| Pantallas de los 5 roles y del portal del cliente en Angular | ✅ Terminado | [`frontend/src/app/`](frontend/src/app/) | Félix |
+| API REST, autenticación con MFA, multisesión y RBAC | ✅ Terminado | [`docs/api/endpoints.md`](docs/api/endpoints.md) | Brisa |
+| Integración del frontend con la API | ✅ Terminado | [`CHANGELOG.md`](CHANGELOG.md) v0.4.0 | Félix, Brisa |
+| Pruebas automatizadas, CI y documentación de pruebas | ✅ Terminado | [Sección 18](#-18-pruebas), [Sección 19](#-19-integración-continua-ci) | Brisa |
+| Despliegue en producción (Vercel, Render, Aiven, Brevo) | ✅ Terminado | [Sección 20](#-20-despliegue-en-producción) | Brisa |
+| Proceso de liberación, CHANGELOG y manual de usuario | ✅ Terminado | [Sección 22](#-22-proceso-de-liberación-release), [Sección 23](#-23-documentación-de-usuario) | Brisa |
+| Pull Request `feature/backend` → `develop` → `main` y tag `v1.0.0` | 🔄 En curso | [`docs/release/README.md`](docs/release/README.md) | Brisa → Diana |
 
 ---
 
@@ -288,7 +296,7 @@ El diagrama de arquitectura está en la [sección 14.1](#141-diagrama-de-arquite
 | **Angular 17** | Frontend (SPA) | Arquitectura modular y tipado fuerte con TypeScript; guardias de navegación (`CanActivate`) para restringir rutas por rol; servicios inyectables y RxJS para el estado del POS y la comunicación con la API. |
 | **Laravel 10** | Backend (API REST) | Controladores de recursos y *API Resources* para respuestas JSON; **Laravel Sanctum** para tokens seguros en SPA; Eloquent ORM con transacciones y bloqueos para concurrencia. |
 | **MySQL 8** | Base de datos | InnoDB transaccional (ACID) para que una venta o descuento de refacción sea atómica; integridad referencial entre folios, clientes, usuarios e inventario; *pessimistic locking* cuando técnico y cajera usan el mismo insumo a la vez. |
-| **Tailwind CSS / Angular Material** | Estilos y componentes | Diseño *mobile-first* adaptable a monitores de mostrador y celulares de técnicos y clientes. |
+| **CSS propio con tokens de diseño** | Estilos y componentes | Sin librerías de componentes: variables CSS (colores, espacios, tipografía *Inter*) tomadas del sistema de diseño de Figma ([`docs/diseno/07-componentes`](docs/diseno/07-componentes/)) y componentes *standalone* reutilizables. Diseño *mobile-first* adaptable a monitores de mostrador, tabletas del taller y celulares de clientes. |
 
 ### 8.3 Patrones de diseño
 
@@ -921,7 +929,8 @@ SHURI-Sistema-Gestion/
 │   ├── Dockerfile                   # Imagen de producción (PHP 8.3 + Apache) para Render
 │   ├── docker/start.sh              # Arranque: caché de configuración, migraciones y Apache
 │   ├── app/
-│   │   ├── Console/Commands/        # shuri:process-storage (proceso diario de resguardo)
+│   │   ├── Console/Commands/        # shuri:process-storage, shuri:create-superuser, shuri:reset-superuser
+│   │   ├── Mail/Transport/          # BrevoApiTransport: correo por la API HTTP de Brevo (producción)
 │   │   ├── Http/Controllers/Api/    # Un controlador por módulo (Auth, Workshop, Pos, Portal…)
 │   │   ├── Http/Middleware/         # actor, permission, password.changed, SecurityHeaders
 │   │   ├── Http/Resources/          # Formato JSON de cada respuesta
@@ -931,20 +940,29 @@ SHURI-Sistema-Gestion/
 │   │   ├── Services/                # Reglas de negocio por módulo
 │   │   └── Support/                 # OrderStatusFlow, OrderBalance, SatCatalog
 │   ├── database/migrations/         # Tablas, vistas, triggers y procedimiento almacenado
-│   ├── database/seeders/            # Catálogos, configuración y usuarios de prueba
+│   ├── database/seeders/            # Catálogos, Super usuario y catálogo de productos (producción)
+│   │   └── Pruebas/                 # Usuarios y productos de prueba (solo se corren a mano)
 │   ├── routes/api.php
-│   ├── tests/Feature/               # Pruebas automatizadas por módulo
+│   ├── tests/Feature/               # Pruebas de integración API ↔ base de datos por módulo
+│   ├── tests/Unit/                  # Pruebas unitarias (flujo de estados de la orden)
 │   ├── .env.example
 │   └── README.md                    # DER, diccionario de datos e instalación
 ├── frontend/                        # SPA — Angular 17
-│   └── src/app/
-│       ├── core/                    # guards, interceptors, servicios      (Sprint 2–3)
-│       ├── modules/                 # admin, cajera, jefe, tecnico, portal (Sprint 2–4)
-│       └── shared/                  # componentes reutilizables            (Sprint 2–3)
+│   ├── src/app/
+│   │   ├── acceso/                  # Login, MFA, crear contraseña, pregunta de seguridad
+│   │   ├── api/                     # Interceptor del token y manejo de errores de la API
+│   │   ├── administrador/ cajera/ jefe/ tecnico/   # Pantallas de cada rol
+│   │   ├── portal/                  # Portal del cliente
+│   │   ├── sistema/                 # Menú por rol, notificaciones, perfil, bloqueo de pantalla
+│   │   └── compartido/              # Componentes reutilizables (fotos, formatos, QR…)
+│   ├── src/environments/            # URL de la API en desarrollo y en producción
+│   ├── vercel.json                  # Build, rutas y encabezados de seguridad en Vercel
 │   └── README.md                    # Prototipo, pantallas y sistema de diseño
 ├── docs/
 │   ├── api/endpoints.md             # Guía de la API para el frontend
-│   ├── pruebas/                     # Plan, casos, seguridad y registro de defectos
+│   ├── manual-de-usuario.md         # Manual de usuario por rol
+│   ├── release/README.md            # Proceso de liberación: versionado, checklist y rollback
+│   ├── pruebas/                     # Plan, casos, seguridad, defectos y guía de prueba manual
 │   ├── sprints/                     # Registro de sprints y análisis de riesgos
 │   └── diseno/                      # Prototipo exportado de Figma
 │       ├── 01-acceso/ … 06-portal-cliente/   # Pantallas por rol
@@ -952,6 +970,7 @@ SHURI-Sistema-Gestion/
 │       ├── 08-casos-de-uso/         # Diagrama de casos de uso
 │       └── README.md                # Índice del diseño
 ├── render.yaml                      # Configuración del servicio de la API en Render
+├── CHANGELOG.md                     # Cambios por versión (semver)
 ├── .gitignore
 └── README.md
 ```
@@ -967,22 +986,23 @@ La estrategia completa está en [`docs/pruebas/`](docs/pruebas/):
 | Documento | Contenido |
 |---|---|
 | [Plan de pruebas](docs/pruebas/README.md) | Objetivos, alcance, tipos de prueba, herramientas, entorno, criterios de aceptación y responsables. |
-| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 33 casos con ID, precondiciones, pasos, resultado esperado y obtenido, más la trazabilidad de las 313 pruebas automatizadas a los requisitos. |
+| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 33 casos con ID, precondiciones, pasos, resultado esperado y obtenido, más la trazabilidad de las 328 pruebas automatizadas a los requisitos. |
 | [Pruebas de seguridad](docs/pruebas/pruebas-de-seguridad.md) | 29 controles organizados según OWASP: autenticación, MFA, sesiones, autorización, inyección, XSS, CSRF, datos sensibles y auditoría. |
 | [Registro de defectos](docs/pruebas/registro-de-defectos.md) | Defectos encontrados con severidad, pasos para reproducir, causa, resolución y estado. |
+| [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | Recorrido completo de una reparación (recepción → diagnóstico → presupuesto → reparación → entrega) en local y en producción. |
 
 **Resumen de las pruebas automatizadas**
 
 | Tipo | Herramienta | Cantidad | Resultado |
 |---|---|---:|---|
 | Unitarias del backend | PHPUnit | 6 | ✅ |
-| Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 307 | ✅ |
-| Seguridad (incluidas en las anteriores) | PHPUnit | 81 | ✅ |
+| Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 322 | ✅ |
+| Seguridad (incluidas en las anteriores) | PHPUnit | 81+ | ✅ |
 | Unitarias del frontend | Jasmine + Karma | 1 | ✅ |
-| **Total** | | **314** | **✅ 0 fallas** |
+| **Total** | | **329** | **✅ 0 fallas · 1,858 verificaciones en el backend** |
 
 ```bash
-cd backend && php artisan test                                          # 313 pruebas
+cd backend && php artisan test                                          # 328 pruebas
 cd frontend && npx ng test --watch=false --browsers=ChromeHeadless       # Karma
 ```
 
@@ -1003,10 +1023,12 @@ Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#7
 
 | Parte | Servicio | Dirección | Cómo se publica |
 |---|---|---|---|
-| Frontend (Angular) | **Vercel** | `https://<proyecto>.vercel.app` | Automático en cada push a `main` ([`frontend/vercel.json`](frontend/vercel.json)). |
-| API (Laravel) | **Render** (Docker) | `https://shuri-api.onrender.com/api/v1` | Automático en cada push a `main` ([`render.yaml`](render.yaml), [`backend/Dockerfile`](backend/Dockerfile)). |
+| Frontend (Angular) | **Vercel** | [`https://shuri-six.vercel.app`](https://shuri-six.vercel.app) | `npx vercel --prod` desde `frontend/` ([`frontend/vercel.json`](frontend/vercel.json)). |
+| API (Laravel) | **Render** (Docker) | [`https://shuri-api.onrender.com/api/v1`](https://shuri-api.onrender.com/api/v1/security-questions) | **Manual Deploy** en Render con el último commit ([`render.yaml`](render.yaml), [`backend/Dockerfile`](backend/Dockerfile)). |
 | Base de datos | **Aiven** (MySQL 8, plan gratuito) | Conexión cifrada con SSL | Las migraciones corren al arrancar la API. |
 | Correo (MFA, avisos) | **Brevo** (API HTTP) | `https://api.brevo.com/v3/smtp/email` | `MAIL_MAILER=brevo` ([`BrevoApiTransport`](backend/app/Mail/Transport/BrevoApiTransport.php)): el plan gratuito de Render bloquea los puertos SMTP, la API va por HTTPS. |
+
+El repositorio pertenece a la cuenta de la líder, así que Vercel y Render no reciben el aviso automático de cada *push*: cada liberación se publica a mano siguiendo el [proceso de liberación](docs/release/README.md).
 
 Los tres servicios dan **HTTPS** automático. La API está detrás del proxy de Render, que termina el HTTPS (`TRUSTED_PROXIES=*`), así que Laravel envía la cabecera HSTS.
 
@@ -1027,7 +1049,7 @@ Se capturan en el panel de cada servicio; **ninguna contraseña está en el repo
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` | Fijas en `render.yaml` |
 | `APP_KEY` | `base64:…` | `php artisan key:generate --show` en local |
 | `APP_URL` | `https://shuri-api.onrender.com` | Dirección del servicio en Render |
-| `FRONTEND_URL` | `https://<proyecto>.vercel.app` | Dirección de Vercel (CORS solo acepta este origen) |
+| `FRONTEND_URL` | `https://shuri-six.vercel.app` | Dirección de Vercel (CORS solo acepta este origen) |
 | `PORTAL_URL` / `STAFF_LOGIN_URL` | `…/portal` · `…/iniciar-sesion` | Para los enlaces de los correos |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | — | Panel del servicio MySQL en Aiven |
 | `DB_SSL_CA_CERT` | Texto completo del certificado (`-----BEGIN CERTIFICATE-----…`) | Aiven → *CA certificate* |
@@ -1041,14 +1063,13 @@ La URL de la API del frontend está en [`frontend/src/environments/environment.p
 
 **1. Base de datos (Aiven)**
 1. Crear un servicio **MySQL** en el plan *Free*.
-2. Desde una computadora del equipo, con los datos de Aiven en el `.env` local (y `MYSQL_ATTR_SSL_CA` con la ruta del certificado descargado):
+2. Desde una computadora del equipo, con los datos de Aiven en un archivo `backend/.env.aiven` (ignorado por Git), con `MYSQL_ATTR_SSL_CA` apuntando al certificado descargado y con `SUPERUSER_EMAIL` / `SUPERUSER_PASSWORD`:
    ```bash
    cd backend
-   php artisan migrate --force             # tablas, vistas, triggers y procedimientos
-   php artisan db:seed --class=CatalogSeeder --force
-   php artisan shuri:create-superuser <usuario> <correo> "<Nombre completo>"
+   php artisan migrate --env=aiven --force   # tablas, vistas, triggers y procedimientos
+   php artisan db:seed --env=aiven --force   # catálogos, Super usuario y catálogo de productos
    ```
-   El súper usuario entra con la contraseña temporal que muestra el comando y desde **Usuarios y permisos** da de alta al resto del personal con sus correos reales (los códigos MFA llegan ahí).
+   El Super usuario entra con su correo y desde **Usuarios y permisos** da de alta al resto del personal con sus correos reales (los códigos MFA llegan ahí). Sin seeder, el comando `php artisan shuri:create-superuser <usuario> <correo> "<Nombre>"` lo crea con una contraseña temporal.
 
 **2. API (Render)**
 1. *New → Blueprint* y elegir este repositorio: Render lee [`render.yaml`](render.yaml).
@@ -1057,7 +1078,7 @@ La URL de la API del frontend está en [`frontend/src/environments/environment.p
 4. Verificar: `https://shuri-api.onrender.com/api/v1/security-questions` responde JSON.
 
 **3. Frontend (Vercel)**
-1. *Add New → Project*, elegir el repositorio y poner **Root Directory** = `frontend`. Vercel lee [`vercel.json`](frontend/vercel.json): compila con `ng build` y publica `dist/frontend/browser`.
+1. Desde `frontend/`: `npx vercel login` y `npx vercel --prod` (o, con acceso al repositorio, *Add New → Project* con **Root Directory** = `frontend`). Vercel lee [`vercel.json`](frontend/vercel.json): compila con `ng build` y publica `dist/frontend/browser`. [`.vercelignore`](frontend/.vercelignore) evita subir `node_modules` y la caché de Angular.
 2. Las rutas de Angular se reescriben a `index.html`, así recargar `/cajera/punto-de-venta` no da 404.
 3. Copiar la dirección de Vercel en `FRONTEND_URL` de Render y volver a desplegar la API.
 
@@ -1068,6 +1089,58 @@ La URL de la API del frontend está en [`frontend/src/environments/environment.p
 | Render apaga el servicio tras ~15 min sin uso | La primera petición tarda cerca de un minuto | Abrir la API antes de usarla o presentar. |
 | Sin tareas programadas en el plan gratuito | El proceso diario de resguardo corre solo mientras el servicio está despierto (`schedule:work`) | En un servidor de pago se usaría el cron de [`backend/README.md` §4.6](backend/README.md#46-despliegue-en-un-servidor). |
 | Sin terminal en el servidor | Los comandos de administración se corren desde una computadora conectada a la base de Aiven | Paso 1 de §20.3. |
+
+### 20.5 Evidencias de funcionamiento
+
+Verificado el 1 de diciembre de 2026 contra producción:
+
+| Comprobación | Cómo | Resultado |
+|---|---|---|
+| API en línea | `GET https://shuri-api.onrender.com/api/v1/security-questions` | ✅ HTTP 200 con las 6 preguntas de seguridad |
+| HTTPS y encabezados de seguridad | Encabezados de la respuesta | ✅ `strict-transport-security`, `x-frame-options: DENY`, `x-content-type-options: nosniff` |
+| CORS solo para el frontend | *Preflight* `OPTIONS` con `Origin: https://shuri-six.vercel.app` | ✅ `access-control-allow-origin: https://shuri-six.vercel.app` |
+| Frontend y rutas internas | `GET /`, `/iniciar-sesion`, `/portal` en Vercel | ✅ HTTP 200 (sin 404 al recargar) |
+| Frontend apunta a producción | Búsqueda en los archivos publicados | ✅ Usa `shuri-api.onrender.com`, no `localhost` |
+| Base de datos | Migraciones en Aiven | ✅ Todas aplicadas: 10 triggers y 1 procedimiento, igual que en local |
+| Rutas protegidas | Foto sin firma `GET /order-photos/1/content` | ✅ HTTP 403 |
+| Correo | Inicio de sesión con MFA | ✅ El código llega por Brevo |
+| Flujo completo | [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | ✅ Recepción → diagnóstico → presupuesto → reparación → entrega |
+
+Las capturas de pantalla de la aplicación en producción se guardan en [`docs/evidencias/`](docs/evidencias/).
+
+## 📈 21. Monitoreo y logging
+
+| Qué se registra | Dónde | Cómo se consulta |
+|---|---|---|
+| **Errores de la aplicación** (excepciones, errores 500) | Canal `stderr` de Laravel (`LOG_CHANNEL=stderr`) | Render → **shuri-api → Logs** (en vivo, con buscador). En local: `backend/storage/logs/laravel.log`. |
+| **Acciones del personal** (alta de usuarios, permisos, cobros, cancelaciones, cambios de precio, configuración, fotos) | Tabla `audit_logs`: quién, qué, cuándo, IP, valor anterior y nuevo. Inmutable (trigger). | Pantalla **Bitácora** del administrador, con filtros por módulo y persona. |
+| **Accesos** | `audit_logs` (inicios de sesión, MFA, bloqueos, recuperaciones), `users.failed_attempts`, `personal_access_tokens` (dispositivo, IP, último uso) | **Bitácora**, **Usuarios y permisos → Sesiones** y **Mi perfil → Mis sesiones**. |
+| **Historia de cada orden** (estados, asignaciones, notas, fotos, correos) | Tabla `order_logs` (la llena el `ServiceOrderObserver`) | Detalle de la orden → **Bitácora de la orden**. |
+| **Correos enviados y fallidos** | Tabla `sent_emails` con estado (`sent` / `failed`) y el motivo del error | Consulta a la base; así se detectó el bloqueo por IP de Brevo. |
+| **Disponibilidad** | *Health check* de Render a `/api/v1/security-questions` | Render reinicia el servicio si no responde; el estado aparece en **Events**. |
+| **Métricas** | CPU, memoria y peticiones de Render; uso de disco y conexiones de Aiven | Render → **Metrics**; Aiven → **Metrics**. |
+
+Las contraseñas, tokens, códigos MFA y contraseñas temporales **nunca** se escriben en los logs ni en `sent_emails`.
+
+## 📦 22. Proceso de liberación (release)
+
+El proceso completo está en [`docs/release/README.md`](docs/release/README.md):
+
+| Parte | Resumen |
+|---|---|
+| Versionado | Semver con tags de Git (`v1.0.0`); cambios por versión en [`CHANGELOG.md`](CHANGELOG.md). |
+| Flujo | `feature/*` → PR a `develop` → PR `release: vX.Y.Z` a `main` → tag y *Release* en GitHub. Correcciones urgentes por `hotfix/*`. |
+| Checklist | CI en verde, pruebas locales, guía de prueba manual, CHANGELOG, migraciones compatibles, sin secretos, variables de entorno. |
+| Despliegue | Primero la API (Render, migraciones automáticas) y después el frontend (Vercel), con prueba rápida en producción. |
+| Rollback | Botón **Rollback** de Render y de Vercel; respaldo con `mysqldump` antes de migraciones que no sean compatibles. |
+
+## 📖 23. Documentación de usuario
+
+| Documento | Para quién |
+|---|---|
+| [Manual de usuario](docs/manual-de-usuario.md) | Personal del taller y clientes: cómo entrar, cuentas de prueba y los flujos de cada rol. |
+| [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | Quien prueba o evalúa el sistema: el caso completo de una reparación paso a paso. |
+| [Guía de la API](docs/api/endpoints.md) | Desarrolladores: cada endpoint con permisos, parámetros y respuestas. |
 
 ---
 
