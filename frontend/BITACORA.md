@@ -4,7 +4,7 @@ Registro vivo de lo que se construye en el frontend (Angular 17). Se actualiza *
 
 - **Diseño fuente:** [Figma · SHURI](https://www.figma.com/design/wUFXid6RcC3a6H9iEdokWi/Untitled) (exportes en [`docs/diseno/`](../docs/diseno/README.md))
 - **Rama de trabajo:** `feature/frontend-ui`
-- **Última actualización:** 30 nov 2026 (documentación de pruebas del frontend para la Unidad 4: 66 pruebas unitarias, pruebas E2E con Playwright, revisión de diseño adaptativo y manual de usuario)
+- **Última actualización:** 1 dic 2026 (defectos de diseño: línea del stepper del técnico, doble barra de desplazamiento al subir fotos y selector de pregunta secreta con tarjetas)
 
 ---
 
@@ -375,6 +375,7 @@ flowchart LR
   RT9["compartido/reglas-taller.ts<br/>REGLAS_TALLER (J9)"]:::serv
   ADO["compartido/ajustes-documentos.ts<br/>AJUSTES_TICKET, CLAUSULAS_RECEPCION,<br/>FORMAS_PAGO_CAJA y AVISOS_CORREO"]:::serv
   FTO["compartido/fotos-orden<br/>FotosOrden: miniaturas, agregar,<br/>quitar y visor (recepción y técnico)"]:::comp
+  SPR["compartido/selector-pregunta<br/>SelectorPregunta: tarjetas con ícono<br/>(Mi perfil, Crea tu contraseña y portal)"]:::comp
   CDN["compartido/campo-dinero.directive.ts<br/>[(campoDinero)]: 1000 al escribir,<br/>$1,000.00 fuera del campo"]:::comp
   CFA["ConfiguracionAdmin AD9<br/>7 pestañas: Negocio · Cajas · Documentos<br/>Taller · Facturación · Mensajes · Correo"]:::comp
   CFS["ConfiguracionService<br/>borrador que se guarda junto"]:::serv
@@ -872,6 +873,7 @@ frontend/src/
     │   ├── formato.ts         # dinero, fechas, horas, duración, saludo
     │   ├── reglas-taller.ts   # SLA, vigencia, garantía, bodega y revisión (las cambia J9)
     │   ├── fotos-orden/       # fotos del equipo al recibirlo: miniaturas, agregar, quitar y visor
+    │   ├── selector-pregunta/ # pregunta secreta en tarjetas (radios nativos, sirve con formControlName)
     │   ├── campo-dinero.directive.ts  # campos de dinero: 1000 al escribir, $1,000.00 fuera del campo
     │   ├── qr/                # generador de códigos QR propio y <app-qr> en SVG
     │   └── excel.ts           # leer y escribir .xlsx (ZIP + XML) sin librerías
@@ -2204,3 +2206,13 @@ Reglas tomadas del [README principal](../README.md) (sección 12) y de [`.github
 - Ajustes a los scripts tras la primera corrida: etiqueta exacta de "Nueva contraseña", "Cerrar todas las demás" con cualquier número, esperar el modal de abrir turno, agregar con el botón "Agregar" cuando llega el resultado y esperar la respuesta de `POST /sales`.
 - `php artisan serve` atiende una petición a la vez y las pruebas quedaban detrás de la cola de la pantalla anterior: `esperarApiLibre` en `e2e/apoyo.ts`, esperas de 30 s y 1 reintento en `playwright.config.ts`.
 - Resultado sobre base recién sembrada: **9 de 9 aprobadas en 8.5 min, sin reintentos**; CP-E2E-03 sigue pendiente. Documentación actualizada (pruebas-frontend.md, casos, plan, índice y README: 388 pruebas automatizadas).
+
+### 1 dic 2026 · Defectos de diseño del técnico y de Mi perfil
+- Pedido del usuario: corregir tres defectos que reportó con capturas.
+- **Línea del stepper (Banco de trabajo):** la línea entre etapas se pintaba encima del círculo siguiente. Ahora va de centro a centro con `z-index: 0` y el círculo (`.paso__marca`) con `z-index: 1`, así queda por detrás.
+- **Doble barra de desplazamiento al subir una foto:** el `input type="file"` oculto (`.oculto`, `position: absolute`) no tenía un padre posicionado, así que se ubicaba respecto a la página y no lo recortaba el `main` que se desplaza. Al moverse las miniaturas estiraba el documento: salía una segunda barra y un espacio en blanco abajo. Arreglo de raíz: `.sistema__contenido` con `position: relative` (cubre todos los `.oculto` del sistema) y `.agregar` de `FotosOrden` también.
+- **Pregunta secreta:** el `<select>` sin estilo se cambió por `SelectorPreguntaComponent` (`compartido/selector-pregunta`): 6 tarjetas con ícono (`assets/preguntas/`), radio a la derecha y estado elegido en el color primario; 2 columnas en escritorio y 1 en celular. Usa radios nativos (flechas del teclado y lector de pantalla) y funciona con `formControlName` o `[(valor)]`. Se usa en Mi perfil, Crea tu contraseña (personal) y Crear contraseña del portal. CP-REC-07 ahora elige la pregunta con `getByRole('radio')`.
+- Verificado:
+  - técnico con una orden en diagnóstico (OS-2026-00001): al subir una foto el documento queda en 768 px de alto (antes 769: segunda barra) y solo se desplaza el contenido; la línea pasa por detrás de los círculos
+  - Mi perfil: elegir “¿En qué ciudad naciste?”, respuesta y contraseña → “Pregunta secreta guardada”; a 375 px una columna sin desbordarse
+  - `ng build` sin errores (mismo aviso de tamaño, 511.2 kB); `ng test` 66 de 66

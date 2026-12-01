@@ -93,7 +93,7 @@ export function reducirImagen(archivo: File): Promise<string> {
     .foto__ver { width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
     .foto__ver img { width: 100%; height: 100%; object-fit: cover; }
     .foto__quitar { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 999px; background: rgba(23, 55, 78, 0.75); font-size: 15px; line-height: 1; color: #fff; cursor: pointer; }
-    .agregar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 1px dashed var(--color-borde-control); border-radius: 8px; font-size: 10px; font-weight: 600; text-align: center; color: var(--color-primario); cursor: pointer; }
+    .agregar { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; border: 1px dashed var(--color-borde-control); border-radius: 8px; font-size: 10px; font-weight: 600; text-align: center; color: var(--color-primario); cursor: pointer; }
     .agregar:focus-within { outline: 2px solid var(--color-primario); }
     .agregar--cargando { opacity: 0.6; cursor: wait; }
     .agregar .icono { width: 18px; height: 18px; }

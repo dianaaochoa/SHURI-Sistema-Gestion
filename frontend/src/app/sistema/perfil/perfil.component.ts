@@ -5,6 +5,7 @@ import { AuthService, SesionActiva } from '../../acceso/auth.service';
 import { REQUISITOS } from '../../acceso/contrasena';
 import { formatearFechaCorta, formatearHora } from '../../compartido/formato';
 import { CajaService } from '../../cajera/caja.service';
+import { SelectorPreguntaComponent } from '../../compartido/selector-pregunta/selector-pregunta.component';
 
 /** Los primeros tres son obligatorios (aviso de Figma C1.6); el símbolo sube la seguridad a "Segura". */
 const OBLIGATORIOS = 3;
@@ -20,6 +21,7 @@ const NIVELES = [
 @Component({
   selector: 'app-perfil',
   standalone: true,
+  imports: [SelectorPreguntaComponent],
   templateUrl: './perfil.component.html',
   styleUrl: './perfil.component.css',
 })
@@ -92,7 +94,7 @@ export class PerfilComponent implements AfterViewInit {
     if (this.aPregunta) {
       setTimeout(() => {
         this.elemento.nativeElement.querySelector('#pregunta-secreta')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        this.elemento.nativeElement.querySelector<HTMLSelectElement>('#perfil-pregunta')?.focus({ preventScroll: true });
+        this.elemento.nativeElement.querySelector<HTMLInputElement>('#perfil-pregunta input:checked, #perfil-pregunta input')?.focus({ preventScroll: true });
       });
     }
   }

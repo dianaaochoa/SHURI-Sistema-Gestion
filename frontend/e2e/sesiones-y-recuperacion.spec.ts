@@ -62,7 +62,7 @@ test('CP-REC-07 · Olvidé mi contraseña → pregunta → temporal → contrase
   const nueva = 'Laura2026!';
   await page.getByLabel('Nueva contraseña *', { exact: true }).fill(nueva);
   await page.getByLabel('Repite la nueva contraseña *').fill(nueva);
-  await page.getByRole('combobox').selectOption('first_pet');
+  await page.getByRole('radio', { name: /primera mascota/ }).check();
   await page.getByLabel('Tu respuesta *').fill('Firulais');
   await page.getByRole('button', { name: 'Guardar y entrar' }).click();
   await expect(page).toHaveURL('/tecnico/inicio');
