@@ -15,10 +15,16 @@
     <div class="campo__control campo__control--40" [class.campo__control--fijo]="pedido()">
       <img src="assets/inventario/truck.svg" width="16" height="16" alt="" />
       <select id="entrada-proveedor" class="campo__input campo__select" [disabled]="!!pedido()" [value]="proveedor()" (change)="elegirProveedor($any($event.target).value)">
+        @if (!proveedores.length) { <option value="" selected>Sin proveedores dados de alta</option> }
         @for (p of proveedores; track p) { <option [value]="p" [selected]="p === proveedor()">{{ p }}</option> }
       </select>
       <img src="assets/cajera/chev-d.svg" width="16" height="16" alt="" />
     </div>
+    @if (!proveedores.length) {
+      <span class="campo__error">No hay proveedores dados de alta. El administrador los registra en <strong>Proveedores → Nuevo proveedor</strong>.</span>
+    } @else if (intentado() && errores()['proveedor']) {
+      <span class="campo__error">{{ errores()['proveedor'] }}</span>
+    }
   </div>
   <div class="campo">
     <label class="campo__etiqueta" for="entrada-documento">Folio de factura / remisión *</label>
