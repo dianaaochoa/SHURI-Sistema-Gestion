@@ -168,6 +168,20 @@ class ConfigurationTest extends TestCase
             ->assertJsonValidationErrors(['is_active' => 'La Caja 01 tiene un turno abierto por Sofía Cajera. Debe hacer su corte antes de desactivarla.']);
     }
 
+    public function test_the_session_brings_the_assigned_shift_and_register_and_a_full_day_shift_opens(): void
+    {
+        $cashier = User::factory()->cashier()->create(['shift' => 'full_day', 'cash_register_id' => 1]);
+
+        $this->as($cashier, 'GET', '/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.shift', 'full_day')
+            ->assertJsonPath('data.cash_register.name', 'Caja 01');
+
+        $this->as($cashier, 'POST', '/api/v1/cash-shifts', ['cash_register_id' => 1, 'shift' => 'full_day', 'opening_amount' => 1000])
+            ->assertCreated()
+            ->assertJsonPath('data.shift', 'full_day');
+    }
+
     public function test_a_deactivated_register_is_hidden_and_cannot_be_opened(): void
     {
         $this->as($this->admin, 'PUT', '/api/v1/cash-registers/1', ['is_active' => false])

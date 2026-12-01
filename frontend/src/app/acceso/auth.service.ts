@@ -29,6 +29,8 @@ export interface Sesion {
   /** Permisos de la API (`pos.sell`, `orders.assign`…): muestran u ocultan acciones. */
   permisos?: string[];
   cajaId?: number | null;
+  /** Cajeras: turno asignado en Usuarios (se preselecciona al abrir turno). */
+  turno?: Turno;
   /** Ya configuró su pregunta secreta (sin ella no puede recuperar su contraseña en línea, A.3). */
   tienePregunta?: boolean;
 }
@@ -98,6 +100,7 @@ interface UsuarioApi {
   max_discount_pct: number;
   cash_register_id: number | null;
   cash_register: { id: number; name: string } | null;
+  shift?: 'morning' | 'evening' | 'full_day' | null;
   must_change_password: boolean;
   has_security_question: boolean;
   last_login_at: string | null;
@@ -175,7 +178,11 @@ export interface PreguntaSeguridad {
 export const normalizarRespuesta = (texto: string) =>
   texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
 
-export type Turno = 'Matutino' | 'Vespertino';
+export type Turno = 'Matutino' | 'Vespertino' | 'Completo';
+
+/** Turno como lo guarda la API (users.shift y cash_shifts.shift) y como se muestra. */
+export const TURNO_DE_API: Record<string, Turno> = { morning: 'Matutino', evening: 'Vespertino', full_day: 'Completo' };
+export const TURNO_A_API: Record<Turno, 'morning' | 'evening' | 'full_day'> = { Matutino: 'morning', Vespertino: 'evening', Completo: 'full_day' };
 
 /** Cuenta del personal (AD7). La contraseña nunca sale del servicio. */
 export interface CuentaUsuario {
@@ -279,6 +286,7 @@ function sesionDesdeApi(u: UsuarioApi, desde = new Date().toISOString()): Sesion
     descuentoMaximo: Number(u.max_discount_pct),
     permisos: u.permissions,
     cajaId: u.cash_register_id,
+    turno: u.shift ? TURNO_DE_API[u.shift] : undefined,
     tienePregunta: u.has_security_question,
   };
 }

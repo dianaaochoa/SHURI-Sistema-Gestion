@@ -3,10 +3,12 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
 import { environment } from '../../environments/environment';
-import { AuthService } from '../acceso/auth.service';
+import { AuthService, TURNO_A_API, TURNO_DE_API, Turno as TurnoAsignado } from '../acceso/auth.service';
 import { mensajeDeError } from '../api/errores-api';
 
-export type NombreTurno = 'Matutino' | 'Vespertino';
+/** Matutino, Vespertino o Completo (el mismo turno que se asigna a la cajera en Usuarios). */
+export type NombreTurno = TurnoAsignado;
+export { TURNO_DE_API };
 
 export interface Turno {
   /** Id del turno en la API. */
@@ -98,8 +100,6 @@ interface CajaApi {
   abierto: { id: number; turno: NombreTurno; desde: string; fondo: number; cajeraId: number; cajera: string } | null;
 }
 
-export const TURNO_DE_API: Record<string, NombreTurno> = { morning: 'Matutino', evening: 'Vespertino', full_day: 'Matutino' };
-const TURNO_A_API: Record<NombreTurno, string> = { Matutino: 'morning', Vespertino: 'evening' };
 
 /** Los retiros llevan "motivo · comentario" en el campo reason de la API. */
 const SEPARADOR = ' · ';
