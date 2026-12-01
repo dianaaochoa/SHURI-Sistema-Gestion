@@ -14,9 +14,7 @@
         <h2 class="panel__titulo" id="titulo-diagnostico"><span class="icono" style="--icono: url(assets/inventario/search.svg)"></span>Diagnóstico del técnico · solo lectura</h2>
         <p class="diagnostico__texto">{{ orden().diagnostico?.texto }}</p>
         <div class="diagnostico__pie">
-          @for (n of [1, 2, 3]; track n) {
-            <span class="foto-vacia" role="img" [attr.aria-label]="'Foto del diagnóstico ' + n"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
-          }
+          <app-fotos-orden [fotos]="fotos()" [tamano]="56" vacio="El técnico no subió fotos del diagnóstico." />
           <p class="diagnostico__datos">
             @if (orden().diagnostico?.causa) {
               <span>Causa: {{ orden().diagnostico?.causa }} · Dificultad: {{ orden().diagnostico?.dificultad }}</span>

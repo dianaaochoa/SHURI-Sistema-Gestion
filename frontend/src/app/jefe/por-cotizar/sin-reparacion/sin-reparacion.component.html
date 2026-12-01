@@ -11,11 +11,7 @@
     <div class="motivo">
       <strong>Motivo del técnico: {{ orden().sinReparacion?.motivo?.toLowerCase() }}</strong>
       <span>“{{ orden().sinReparacion?.texto }}”</span>
-      <div class="fotos">
-        @for (n of [1, 2]; track n) {
-          <span class="foto-vacia" role="img" [attr.aria-label]="'Foto del técnico ' + n"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span></span>
-        }
-      </div>
+      <app-fotos-orden class="fotos" [fotos]="fotos()" [tamano]="56" vacio="El técnico no subió fotos." />
     </div>
 
     <label class="campo">
