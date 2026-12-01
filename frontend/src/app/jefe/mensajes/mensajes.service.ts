@@ -9,6 +9,7 @@ import { mensajeDeError } from '../../api/errores-api';
 import { OrdenesService } from '../../cajera/ordenes/ordenes.service';
 import { NEGOCIO } from '../../cajera/documentos/documentos.service';
 import { CorreosService } from '../../compartido/correos.service';
+import { blobDeDataUrl, nombreJpg } from '../../compartido/fotos-orden/imagen';
 
 /** Un renglón del chat: lo que escribe el cliente desde su portal, lo que contesta el jefe o un estado compartido. */
 export interface MensajeChat {
@@ -20,6 +21,8 @@ export interface MensajeChat {
   leido?: boolean;
   /** Estado compartido (J11.1 "Estado compartido con el cliente"). */
   tono?: string;
+  /** Foto del avance (J11.4): dirección de la imagen. */
+  foto?: string;
 }
 
 export interface Conversacion {
@@ -68,13 +71,16 @@ export interface MensajeApi {
   mine: boolean;
   type: string;
   body: string;
+  /** Foto del avance: enlace firmado que abre sin token. */
+  photo_url?: string | null;
   read_at: string | null;
   created_at: string;
 }
 
-/** customer → cliente, staff → jefe, system → estado (avisos automáticos de SHURI). */
+/** customer → cliente, staff → jefe (o foto del avance), system → estado (avisos automáticos de SHURI). */
 export function mensajeDeApi(m: MensajeApi): MensajeChat {
   if (m.sender === 'customer') return { de: 'cliente', texto: m.body, fecha: m.created_at, leido: !!m.read_at };
+  if (m.type === 'photo' && m.photo_url) return { de: 'foto', texto: m.body, fecha: m.created_at, leido: !!m.read_at, foto: m.photo_url };
   if (m.sender === 'staff') return { de: 'jefe', texto: m.body, fecha: m.created_at, leido: !!m.read_at };
   return { de: 'estado', texto: m.body, fecha: m.created_at, tono: 'info' };
 }
@@ -277,9 +283,8 @@ export class MensajesService {
   enviar(folio: string, mensaje: Omit<MensajeChat, 'fecha'>): Observable<ResultadoChat> {
     const c = this.conversaciones().find((x) => x.folio === folio);
     if (this.desdeApi() && c?.id) {
-      // La API solo guarda texto: el estado compartido va como mensaje; la foto aún no se sube
-      const body = mensaje.de === 'estado' ? `Estado de tu equipo: ${mensaje.texto}` : mensaje.de === 'foto' ? null : mensaje.texto;
-      if (!body) return of({ ok: false, mensaje: 'Todavía no se pueden enviar fotos por el chat.' });
+      // El estado compartido va como mensaje de texto; las fotos van por enviarFoto()
+      const body = mensaje.de === 'estado' ? `Estado de tu equipo: ${mensaje.texto}` : mensaje.texto;
       return this.mandar(
         this.http.post<{ data: MensajeApi }>(`${this.api}/conversations/${c.id}/messages`, { body }).pipe(
           map((r) => {
@@ -295,6 +300,30 @@ export class MensajesService {
     const para = o?.cliente.correo;
     if (o && para) import('../../compartido/correos').then(({ CORREOS }) => this.correos.enviar(CORREOS.respuesta({ para, nombre: o.cliente.nombre, folio, jefe: NEGOCIO.encargado, texto: mensaje.texto })));
     return of({ ok: true, mensaje: '' });
+  }
+
+  /**
+   * J11.4 · Foto del avance: el jefe le manda una foto al cliente (POST /conversations/{id}/photos).
+   * Solo va del taller al cliente; el texto que estaba escribiendo va como pie de foto.
+   */
+  enviarFoto(folio: string, foto: { url: string; nombre: string }, pie: string): Observable<ResultadoChat> {
+    const c = this.conversaciones().find((x) => x.folio === folio);
+    if (!this.desdeApi() || !c?.id) {
+      this.cambiar(folio, (x) => ({ ...x, resuelta: false, mensajes: [...x.mensajes, { de: 'foto', texto: pie || 'Foto del avance', foto: foto.url, fecha: new Date().toISOString() }] }));
+      return of({ ok: true, mensaje: '' });
+    }
+    if (!folio) return of({ ok: false, mensaje: 'Las fotos se envían en el chat de un equipo (con folio).' });
+    const datos = new FormData();
+    datos.append('photo', blobDeDataUrl(foto.url), nombreJpg(foto.nombre));
+    if (pie.trim()) datos.append('caption', pie.trim());
+    return this.mandar(
+      this.http.post<{ data: MensajeApi }>(`${this.api}/conversations/${c.id}/photos`, datos).pipe(
+        map((r) => {
+          this.cambiar(folio, (x) => ({ ...x, resuelta: false, esperando: false, ultimoEn: r.data.created_at, mensajes: [...x.mensajes, mensajeDeApi(r.data)] }));
+          return { ok: true as const, mensaje: 'Foto enviada.' };
+        }),
+      ),
+    );
   }
 
   /** P5 · El cliente escribe desde su portal (datos de prueba; con la API es `ChatPortalService`). */

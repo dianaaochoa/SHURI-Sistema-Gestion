@@ -148,10 +148,16 @@ class OrderFileController extends Controller
             'type' => $file->type,
             'stage' => $file->stage,
             'name' => $file->original_name,
-            'url' => URL::temporarySignedRoute('order-photos.content', self::linkExpiry(), ['photo' => $file->id]),
+            'url' => self::signedUrl($file->id),
             'user' => $file->user?->name,
             'created_at' => $file->created_at?->toIso8601String(),
         ];
+    }
+
+    /** Enlace firmado para ver una foto (lo usan el personal y, en el chat, el cliente). */
+    public static function signedUrl(int $photoId): string
+    {
+        return URL::temporarySignedRoute('order-photos.content', self::linkExpiry(), ['photo' => $photoId]);
     }
 
     /**

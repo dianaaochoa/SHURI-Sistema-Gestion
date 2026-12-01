@@ -36,7 +36,12 @@
             </div>
           }
           @case ('foto') {
-            <div class="burbuja"><p class="foto"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span>{{ m.texto }}</p><small>{{ m.hora }}</small></div>
+            <div class="burbuja">
+              @if (m.foto) {
+                <a class="foto-chat" [href]="m.foto" target="_blank" rel="noopener" aria-label="Ver la foto de tu equipo en grande"><img [src]="m.foto" alt="Foto del avance de tu equipo" /></a>
+              }
+              <p class="foto"><span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span>{{ m.texto }}</p><small>{{ m.hora }}</small>
+            </div>
           }
           @default {
             <div class="burbuja"><p>{{ m.texto }}</p><small>{{ m.hora }}</small></div>
@@ -58,11 +63,8 @@
   @if (chat.error(); as mensaje) {
     <p class="aviso aviso--error" role="alert">No se envió: {{ mensaje }}</p>
   }
+  <!-- Solo texto: las fotos van del taller al cliente, no al revés -->
   <form class="escribir" (submit)="$event.preventDefault(); enviar()">
-    <label class="camara" aria-label="Enviar una foto">
-      <span class="icono" style="--icono: url(assets/inventario/image-primario.svg)"></span>
-      <input type="file" accept="image/*" class="oculto" (change)="foto($any($event.target))" />
-    </label>
     <input class="escribir__texto" aria-label="Mensaje" placeholder="Escribe un mensaje..." maxlength="500" autocomplete="off" [value]="texto()" (input)="texto.set($any($event.target).value)" />
     <button type="submit" class="enviar" [class.enviar--activo]="texto().trim()" [disabled]="!texto().trim() || chat.enviando()" aria-label="Enviar"><span class="icono" style="--icono: url(assets/iconos/send.svg)"></span></button>
   </form>

@@ -8,23 +8,11 @@ import { mensajeDeError } from '../../api/errores-api';
 import { CorreosService } from '../../compartido/correos.service';
 import { ETAPA_A_API, ExtrasLocales, NIVELES_MANO_OBRA, OrdenApi, POR_ASIGNAR, folioParaApi, ordenDeApi, tecnicoDeApi } from './ordenes.api';
 
-/** Foto ya reducida (data URL JPEG) → archivo para subirla. */
-function blobDeDataUrl(dataUrl: string): Blob {
-  const [cabecera, base64] = dataUrl.split(',');
-  const tipo = /data:([^;]+)/.exec(cabecera)?.[1] ?? 'image/jpeg';
-  const bytes = atob(base64 ?? '');
-  const arreglo = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) arreglo[i] = bytes.charCodeAt(i);
-  return new Blob([arreglo], { type: tipo });
-}
-
 /** Cada cuánto se vuelven a pedir las órdenes para ver lo que agregaron otros. */
 const ACTUALIZAR_CADA_MS = 60_000;
-
-/** La foto se reduce a JPEG en el navegador: el nombre lleva esa extensión. */
-const nombreJpg = (nombre: string, i: number) => `${(nombre || `foto-${i + 1}`).replace(/\.[^.]+$/, '')}.jpg`;
 import type { CORREOS } from '../../compartido/correos';
 import type { FotoOrden } from '../../compartido/fotos-orden/fotos-orden.component';
+import { blobDeDataUrl, nombreJpg } from '../../compartido/fotos-orden/imagen';
 import { REGLAS_TALLER } from '../../compartido/reglas-taller';
 import { redondear } from '../punto-de-venta/venta.service';
 

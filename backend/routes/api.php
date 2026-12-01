@@ -158,6 +158,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('conversations', [ConversationController::class, 'index']);
                 Route::get('conversations/{conversation}/messages', [ConversationController::class, 'messages'])->whereNumber('conversation');
                 Route::post('conversations/{conversation}/messages', [ConversationController::class, 'reply'])->whereNumber('conversation');
+                Route::post('conversations/{conversation}/photos', [ConversationController::class, 'photo'])->whereNumber('conversation');
                 Route::post('conversations/{conversation}/close', [ConversationController::class, 'close'])->whereNumber('conversation');
                 Route::get('quick-replies', [ConversationController::class, 'quickReplies']);
                 Route::put('chat/availability', [ConversationController::class, 'availability']);

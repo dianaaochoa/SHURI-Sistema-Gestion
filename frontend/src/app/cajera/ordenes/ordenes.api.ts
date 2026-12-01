@@ -85,7 +85,8 @@ export interface OrdenApi {
 
 export interface FotoApi {
   id: number;
-  type: 'intake' | 'evidence' | 'warranty';
+  /** progress: foto del avance que el jefe mandó por el chat (no es evidencia del técnico). */
+  type: 'intake' | 'evidence' | 'warranty' | 'progress';
   stage: string | null;
   name: string | null;
   url: string;
@@ -110,7 +111,7 @@ function fotosDeApi(fotos: FotoApi[]): Pick<Orden, 'fotos' | 'evidencias'> {
   const comun = (f: FotoApi) => ({ id: String(f.id), url: f.url, nombre: f.name ?? 'foto.jpg', fecha: f.created_at, por: f.user ?? '' });
   const recepcion = fotos.filter((f) => f.type === 'intake').map(comun);
   const evidencias = fotos
-    .filter((f) => f.type !== 'intake')
+    .filter((f) => f.type === 'evidence' || f.type === 'warranty')
     .map((f) => ({ ...comun(f), etapa: f.type === 'warranty' ? 'garantia' : (ETAPA_DE_API[f.stage ?? ''] ?? 'diagnostico') }) as FotoEvidencia);
   return { fotos: recepcion.length ? recepcion : undefined, evidencias: evidencias.length ? evidencias : undefined };
 }

@@ -15,6 +15,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -91,6 +92,41 @@ class ChatTest extends TestCase
         $this->as($this->ana, 'GET', '/api/v1/portal/chat')
             ->assertOk()
             ->assertJsonPath('availability.name', 'Pao Ramírez');
+    }
+
+    public function test_the_head_sends_a_progress_photo_and_the_customer_sees_it(): void
+    {
+        $id = $this->customerWrites();
+
+        $this->as($this->head, 'POST', "/api/v1/conversations/{$id}/photos", [
+            'photo' => UploadedFile::fake()->image('avance.jpg', 640, 480),
+            'caption' => 'Ya quedó la pantalla nueva.',
+        ])->assertCreated()
+            ->assertJsonPath('data.type', 'photo')
+            ->assertJsonPath('data.body', 'Ya quedó la pantalla nueva.');
+
+        // El cliente la ve en su chat con un enlace que abre sin token
+        $url = $this->as($this->ana, 'GET', "/api/v1/portal/chat/{$id}/messages")
+            ->assertOk()
+            ->assertJsonPath('data.1.type', 'photo')
+            ->json('data.1.photo_url');
+        $this->app['auth']->forgetGuards();
+        $this->withoutToken()->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+
+        // Queda como foto del avance de la orden, visible para el cliente
+        $this->assertDatabaseHas('order_files', ['service_order_id' => $this->order->id, 'type' => 'progress', 'visible_to_customer' => true]);
+    }
+
+    public function test_the_customer_cannot_send_photos_to_the_head(): void
+    {
+        $id = $this->customerWrites();
+
+        $this->as($this->ana, 'POST', "/api/v1/portal/chat/{$id}/photos", ['photo' => UploadedFile::fake()->image('mia.jpg')])
+            ->assertNotFound();
+        $this->as($this->ana, 'POST', "/api/v1/conversations/{$id}/photos", ['photo' => UploadedFile::fake()->image('mia.jpg')])
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('order_files', 0);
     }
 
     public function test_further_messages_go_to_the_same_conversation_without_more_notifications(): void
