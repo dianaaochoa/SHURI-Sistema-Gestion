@@ -18,6 +18,9 @@ function blobDeDataUrl(dataUrl: string): Blob {
   return new Blob([arreglo], { type: tipo });
 }
 
+/** Cada cuánto se vuelven a pedir las órdenes para ver lo que agregaron otros. */
+const ACTUALIZAR_CADA_MS = 60_000;
+
 /** La foto se reduce a JPEG en el navegador: el nombre lleva esa extensión. */
 const nombreJpg = (nombre: string, i: number) => `${(nombre || `foto-${i + 1}`).replace(/\.[^.]+$/, '')}.jpg`;
 import type { CORREOS } from '../../compartido/correos';
@@ -955,6 +958,34 @@ export class OrdenesService {
         }
       });
     });
+
+    // Lo que otros agregan (fotos, notas, cambios de estado) llega sin recargar la página:
+    // cada minuto y al volver a la pestaña se vuelven a pedir las órdenes, sin mostrar "Cargando".
+    if (typeof window !== 'undefined') {
+      setInterval(() => this.actualizarEnSilencio(), ACTUALIZAR_CADA_MS);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') this.actualizarEnSilencio();
+      });
+    }
+  }
+
+  /** Mientras se suben fotos (la pantalla muestra "Guardando fotos…"). */
+  readonly subiendoFotos = signal(false);
+  /** Por qué no se guardó la última foto (se borra al guardar la siguiente). */
+  readonly avisoFotos = signal<string | null>(null);
+
+  private actualizando = false;
+  private actualizarEnSilencio(): void {
+    if (!this.desdeApi() || !this.auth.sesion() || this.actualizando || this.cargando() || document.visibilityState !== 'visible') return;
+    this.actualizando = true;
+    this.http.get<{ data: OrdenApi[] }>(`${this.api}/${this.fuente}`, { params: { per_page: 500 } }).subscribe({
+      next: (r) => {
+        this.guardarExtras();
+        this.ordenes.set(r.data.map((o) => ordenDeApi(o, this.extras.get(`#${o.folio}`))));
+        this.actualizando = false;
+      },
+      error: () => (this.actualizando = false),
+    });
   }
 
   /** GET /technicians: el menos ocupado primero, con su especialidad. */
@@ -1251,22 +1282,36 @@ export class OrdenesService {
     datos.append('type', tipo);
     if (etapa) datos.append('stage', ETAPA_A_API[etapa]);
     fotos.forEach((f, i) => datos.append('photos[]', blobDeDataUrl(f.url), nombreJpg(f.nombre, i)));
-    return this.enviar(
+    return this.conAvisoDeFotos(
       this.http.post(`${this.api}/service-orders/${folioParaApi(folio)}/photos`, datos).pipe(
         switchMap(() => this.recargar(folio)),
         map((orden) => ({ ok: true as const, orden, mensaje: '' })),
       ),
+      'No se guardaron las fotos',
     );
   }
 
   /** DELETE /order-photos/{id} y vuelve a traer la orden. */
   private borrarFotoApi(folio: string, id: string): Observable<ResultadoOrden> {
-    return this.enviar(
+    return this.conAvisoDeFotos(
       this.http.delete(`${this.api}/order-photos/${id}`).pipe(
         switchMap(() => this.recargar(folio)),
         map((orden) => ({ ok: true as const, orden, mensaje: '' })),
       ),
+      'No se quitó la foto',
     );
+  }
+
+  /** Muestra "Guardando fotos…" y, si falla, el motivo junto a las fotos (antes fallaba sin avisar). */
+  private conAvisoDeFotos(peticion: Observable<ResultadoOrden>, titulo: string): Observable<ResultadoOrden> {
+    this.subiendoFotos.set(true);
+    this.avisoFotos.set(null);
+    const resultado = this.enviar(peticion);
+    resultado.subscribe((r) => {
+      this.subiendoFotos.set(false);
+      if (!r.ok) this.avisoFotos.set(`${titulo}: ${r.mensaje}`);
+    });
+    return resultado;
   }
 
   agregarFotos(folio: string, fotos: { url: string; nombre: string }[], por: string): void {
