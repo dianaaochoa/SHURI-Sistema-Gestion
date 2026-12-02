@@ -32,8 +32,8 @@
 4. [Objetivos](#-4-objetivos)
 5. [Alcances, limitaciones y MVP](#-5-alcances-limitaciones-y-mvp)
 6. [Requisitos funcionales y no funcionales](#-6-requisitos-funcionales-y-no-funcionales)
-7. [Metodología, roles y plan de trabajo](#-7-metodología-roles-y-plan-de-trabajo)
-8. [Arquitectura, stack tecnológico y patrones de diseño](#-8-arquitectura-stack-tecnológico-y-patrones-de-diseño)
+7. [Metodología, roles y plan de trabajo](#️-7-metodología-roles-y-plan-de-trabajo)
+8. [Arquitectura, stack tecnológico y patrones de diseño](#️-8-arquitectura-stack-tecnológico-y-patrones-de-diseño)
 9. [Prototipado y wireframes](#-9-prototipado-y-wireframes)
 10. [Contenido y tono de comunicación](#-10-contenido-y-tono-de-comunicación)
 
@@ -41,9 +41,9 @@
 
 11. [Justificación de la herramienta y plataforma de versionamiento](#-11-justificación-de-la-herramienta-y-plataforma-de-versionamiento)
 12. [Flujo de trabajo (Workflow)](#-12-flujo-de-trabajo-workflow)
-13. [Configuración del entorno de versiones](#-13-configuración-del-entorno-de-versiones)
+13. [Configuración del entorno de versiones](#️-13-configuración-del-entorno-de-versiones)
 14. [Diagramas del sistema](#-14-diagramas-del-sistema)
-15. [Diccionario de datos](#-15-diccionario-de-datos)
+15. [Diccionario de datos](#️-15-diccionario-de-datos)
 16. [Instalación y ejecución local](#-16-instalación-y-ejecución-local)
 17. [Estructura del repositorio](#-17-estructura-del-repositorio)
 
@@ -265,8 +265,8 @@ Una tarea se considera terminada cuando:
 | Repositorio, flujo de trabajo y plantillas de PR | ✅ Terminado | [Sección 12](#-12-flujo-de-trabajo-workflow), [`.github/`](.github/) | Diana |
 | Prototipo de alta fidelidad (6 módulos + sistema de diseño) | ✅ Terminado | [Sección 9](#-9-prototipado-y-wireframes), [`docs/diseno/`](docs/diseno/) | Félix |
 | Diagrama de casos de uso | ✅ Terminado | [Sección 14.2](#142-diagrama-de-casos-de-uso-uml) | Félix |
-| Modelo de datos: DER y diccionario | ✅ Terminado | [Sección 14.3](#143-diagrama-entidad-relación-der), [Sección 15](#-15-diccionario-de-datos) | Brisa |
-| `.gitignore` y configuración de seguridad del repositorio | ✅ Terminado | [Sección 13](#-13-configuración-del-entorno-de-versiones) | Brisa, Diana |
+| Modelo de datos: DER y diccionario | ✅ Terminado | [Sección 14.3](#143-diagrama-entidad-relación-der), [Sección 15](#️-15-diccionario-de-datos) | Brisa |
+| `.gitignore` y configuración de seguridad del repositorio | ✅ Terminado | [Sección 13](#️-13-configuración-del-entorno-de-versiones) | Brisa, Diana |
 | Migraciones, vistas, triggers, procedimientos y seeders | ✅ Terminado | [`backend/database/`](backend/database/) | Brisa |
 | Pantallas de los 5 roles y del portal del cliente en Angular | ✅ Terminado | [`frontend/src/app/`](frontend/src/app/) | Félix |
 | API REST, autenticación con MFA, multisesión y RBAC | ✅ Terminado | [`docs/api/endpoints.md`](docs/api/endpoints.md) | Brisa |
