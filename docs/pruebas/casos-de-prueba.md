@@ -149,9 +149,9 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-SEG-05 | Encabezados de seguridad OWASP en todas las respuestas | — | 1. Revisar encabezados en respuestas correctas y de error | `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, etc.; HSTS solo con HTTPS | Presentes | ✅ | `Security/SecurityHeadersTest` (3 pruebas) |
 | CP-SEG-06 | El PIN del equipo se guarda cifrado | Orden con PIN | 1. Revisar la BD | PIN cifrado | Cifrado | ✅ | `Workshop/ReceptionTest › device_pin_is_stored_encrypted` |
 | CP-SEG-07 | Nadie puede asignar el rol de súper usuario | Sesión de admin | 1. Intentar asignar el rol | Rechazado | Rechazado | ✅ | `Admin/SuperUserTest › nobody_can_assign_the_super_user_role_from_the_users_screen` |
-| CP-SEG-08 | Inyección SQL en búsquedas y login | — | 1. Enviar `' OR 1=1 --` en usuario y en la búsqueda de folios | Sin acceso ni error 500; consultas parametrizadas | — | ⏳ | Prueba pendiente (Brisa) |
-| CP-SEG-09 | XSS almacenado en campos de texto | — | 1. Guardar `<script>alert(1)</script>` en la falla reportada<br>2. Verla en el portal | Se muestra como texto, no se ejecuta | — | ⏳ | Prueba pendiente (Brisa + Félix) |
-| CP-SEG-10 | CSRF | API con token Bearer | 1. Petición desde otro origen sin token | 401; CORS solo permite el frontend | — | ⏳ | Prueba pendiente (Brisa) |
+| CP-SEG-08 | Inyección SQL en búsquedas y login | — | 1. Enviar `' OR 1=1 --` en usuario y en la búsqueda de folios | Sin acceso ni error 500; consultas parametrizadas | Sin acceso ni error 500: las consultas usan *bindings* y las búsquedas escapan `%` y `_` | ✅ | [SEG-19](pruebas-de-seguridad.md#4-inyección-xss-y-csrf-owasp-a03-a05) · `ReceptionTest::counter_lists_and_searches_orders`, `InventoryTest::catalog_search_filters_and_cost_visibility` |
+| CP-SEG-09 | XSS almacenado en campos de texto | — | 1. Guardar `<script>alert(1)</script>` en la falla reportada<br>2. Verla en el portal | Se muestra como texto, no se ejecuta | Se muestra como texto: Angular escapa todo y no se usa `innerHTML` ni `bypassSecurityTrust` | ✅ | [SEG-21](pruebas-de-seguridad.md#4-inyección-xss-y-csrf-owasp-a03-a05) · `SecurityHeadersTest::public_responses_have_the_security_headers` |
+| CP-SEG-10 | CSRF | API con token Bearer | 1. Petición desde otro origen sin token | 401; CORS solo permite el frontend | 401 sin token; CORS solo acepta `https://shuri-six.vercel.app` (verificado en producción, README §20.5) | ✅ | [SEG-22](pruebas-de-seguridad.md#4-inyección-xss-y-csrf-owasp-a03-a05) · `config/cors.php`, `config/sanctum.php` |
 | CP-SEG-11 | Rutas del frontend protegidas por rol | Frontend integrado | 1. Como cajera, escribir `/jefe/inicio` en la URL | Regresa a su inicio | Regresa a `/cajera/inicio` desde `/jefe/…` y `/administrador/…`; la API responde 403 con su token y 401 sin token | ✅ | `app.routes.spec.ts` (unitaria) · `e2e/acceso.spec.ts` · Playwright 1 dic |
 
 ### 2.6 Taller (MVP prioridades 1 y 2)
@@ -306,9 +306,9 @@ Cada pantalla se probó en el navegador contra la API local, con el rol que la u
 | Sección | Casos | ✅ | ⏳ |
 |---|---|---|---|
 | 1. Casos principales (CP-01 a CP-40) | 40 | 40 | 0 |
-| 2. Casos detallados por módulo | 68 | 64 | 4 |
+| 2. Casos detallados por módulo | 68 | 67 | 1 |
 | 4. Pruebas manuales por rol y en producción (CPM-01 a CPM-07) | 7 | 7 | 0 |
-| **Total** | **115** | **111** | **4** |
+| **Total** | **115** | **114** | **1** |
 
 ### Detalle de la sección 2
 
@@ -318,11 +318,11 @@ Cada pantalla se probó en el navegador contra la API local, con el rol que la u
 | MFA | 7 | 7 | 0 |
 | Multisesión | 6 | 6 | 0 |
 | Recuperación de contraseña | 7 | 7 | 0 |
-| Control de acceso y seguridad | 11 | 8 | 3 |
+| Control de acceso y seguridad | 11 | 11 | 0 |
 | Taller | 9 | 9 | 0 |
 | Caja, POS e inventario | 10 | 10 | 0 |
 | Portal y chat | 4 | 4 | 0 |
 | Interfaz y E2E | 5 | 4 | 1 |
-| **Total** | **68** | **64** | **4** |
+| **Total** | **68** | **67** | **1** |
 
-Quedan 4 casos pendientes: CP-E2E-03 (orden completa con Playwright, Félix) y CP-SEG-08, CP-SEG-09 y CP-SEG-10 (pruebas de seguridad de Brisa). Los casos E2E de Félix corren con Playwright desde el 1 de diciembre, dentro de la suite única de [§3.1](#31-pruebas-del-frontend) ([pruebas-frontend.md](pruebas-frontend.md)).
+Queda 1 caso pendiente: CP-E2E-03 (la orden completa en una sola prueba de Playwright); hoy está cubierto por partes con E2E-10 a E2E-13 y por la prueba de API `full_mvp_flow_from_reception_to_the_customer_portal`. CP-SEG-08, CP-SEG-09 y CP-SEG-10 se aprobaron con los controles SEG-19, SEG-21 y SEG-22 de [pruebas-de-seguridad.md](pruebas-de-seguridad.md). Los casos E2E de Félix corren con Playwright desde el 1 de diciembre, dentro de la suite única de [§3.1](#31-pruebas-del-frontend) ([pruebas-frontend.md](pruebas-frontend.md)).

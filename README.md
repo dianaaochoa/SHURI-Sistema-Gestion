@@ -1171,13 +1171,14 @@ El proceso completo está en [`docs/release/proceso-de-release.md`](docs/release
 | `v0.3.0` | 29 nov 2026 | Backend completo, módulos de Técnico, Administrador y Portal, e integración frontend-backend |
 | `v0.4.0` | 29 nov 2026 | Integración continua, configuración de despliegue, pruebas de seguridad y documentación de pruebas unificada |
 | `v0.5.0` | 1 dic 2026 | Pruebas del frontend, manual de usuario, fotos de las órdenes en el servidor y ajustes de producción |
-| `v1.0.0` | Por publicar | Despliegue en producción, E2E con base propia en el CI, Pint en el CI y correcciones de producción ([Sin publicar](CHANGELOG.md#sin-publicar)) |
+| `v1.0.0` | 1 dic 2026 | Despliegue en producción, E2E con base propia en el CI, Pint en el CI y correcciones de producción |
 
 ## 📖 23. Documentación de usuario
 
 | Documento | Para quién |
 |---|---|
 | [Manual de usuario](docs/manual-de-usuario.md) | Personal del taller y clientes: cómo entrar, cuentas de prueba y los flujos de cada rol. |
+| [Manual de usuario con capturas](frontend/README.md#6--manual-de-usuario) | Personal del taller y clientes: recorrido de cada pantalla por rol con capturas reales del sistema. |
 | [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | Quien prueba o evalúa el sistema: el caso completo de una reparación paso a paso. |
 | [Guía de la API](docs/api/endpoints.md) | Desarrolladores: cada endpoint con permisos, parámetros y respuestas. |
 
