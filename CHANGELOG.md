@@ -6,7 +6,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
-Despliegue en producción, pruebas end-to-end en el CI y correcciones encontradas al probar en producción. Se publicará como **v1.0.0**.
+## [1.0.0] - 2026-12-01
+
+Primera versión estable: despliegue en producción, pruebas end-to-end en el CI y correcciones encontradas al probar en producción. PR #48.
 
 ### Agregado
 - **Despliegue en producción** (Brisa): frontend en Vercel (https://shuri-six.vercel.app), API en Render con Docker, MySQL en Aiven con SSL y correo por la API HTTP de Brevo; todo con HTTPS. Monitoreo y logging documentados (README §20 y §21).
@@ -128,7 +130,8 @@ PR #3, #4 y #5 · Documentación de las Unidades 1 y 2, prototipo y modelo de da
 ### Agregado
 - Estructura inicial del proyecto con Laravel 10 y Angular 17.
 
-[Sin publicar]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.5.0...develop
+[Sin publicar]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v1.0.0...develop
+[1.0.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.5.0...v1.0.0
 [0.5.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/dianaaochoa/SHURI-Sistema-Gestion/compare/v0.2.0...v0.3.0
