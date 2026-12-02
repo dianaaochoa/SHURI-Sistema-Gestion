@@ -1,0 +1,10 @@
+# Lo que no se sube a Vercel: Vercel instala las dependencias y compila por su cuenta
+node_modules
+.angular
+dist
+coverage
+.vercel
+.env*
+playwright-report
+test-results
+e2e
