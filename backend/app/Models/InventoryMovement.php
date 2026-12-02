@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class InventoryMovement extends Model
 {
     protected $table = 'inventory_movements';
+
     const UPDATED_AT = null;
 
     protected $fillable = [

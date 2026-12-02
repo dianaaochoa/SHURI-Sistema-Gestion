@@ -26,4 +26,3 @@ class DemoUsersSeeder extends Seeder
         }
     }
 }
-
