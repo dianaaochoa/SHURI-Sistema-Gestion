@@ -9,6 +9,13 @@ import { defineConfig, devices } from '@playwright/test';
 const ci = !!process.env['CI'];
 
 /**
+ * Modo presentación (npm run e2e:ver): abre el navegador visible y hace una pausa entre cada acción
+ * (clic, escritura) para que se pueda seguir lo que hace cada prueba. Al final abre el reporte.
+ */
+const verEnPantalla = process.argv.includes('--headed');
+const pausaEntreAcciones = verEnPantalla ? 800 : 0;
+
+/**
  * API de pruebas con el servidor de PHP y OPcache (sin él, cada petición vuelve a compilar Laravel y
  * una pantalla puede tardar más de 30 s). APP_ENV=e2e hace que Laravel lea backend/.env.e2e.
  * En Windows (XAMPP) OPcache viene sin cargar; en el CI ya está cargado y se usan 4 procesos.
@@ -28,7 +35,8 @@ export default defineConfig({
   // Un reintento: una prueba que falla por lentitud del servidor de pruebas se repite; un error real falla las dos veces
   retries: 1,
   // `php artisan serve` atiende una petición a la vez: márgenes amplios para no fallar por lentitud
-  timeout: 120_000,
+  // (en modo presentación se duplica, por las pausas entre acciones)
+  timeout: verEnPantalla ? 240_000 : 120_000,
   expect: { timeout: 30_000 },
   reporter: ci ? [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]] : [['list'], ['html', { open: 'never' }]],
   use: {
@@ -43,7 +51,11 @@ export default defineConfig({
     { name: 'calentar', testMatch: /calentar\.setup\.ts/ },
     {
       name: ci ? 'chromium' : 'edge',
-      use: { ...devices['Desktop Chrome'], channel: ci ? undefined : 'msedge' },
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: ci ? undefined : 'msedge',
+        launchOptions: { slowMo: pausaEntreAcciones },
+      },
       dependencies: ['calentar'],
     },
   ],

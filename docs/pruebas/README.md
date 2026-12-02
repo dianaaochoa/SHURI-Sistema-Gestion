@@ -90,7 +90,14 @@ php artisan test --filter=PosTest     # un archivo
 cd frontend
 npx ng build
 npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
+
+# End-to-end (necesita MySQL encendido; crea y llena la base shuri_e2e)
+npm run e2e                           # rápido, sin ver el navegador
+npm run e2e:ver                       # modo presentación: navegador visible y pausa de 0.8 s entre acciones
+npm run e2e:reporte                   # abre el reporte de la última corrida
 ```
+
+> **Importante:** no cerrar la terminal ni presionar Ctrl+C mientras corren las E2E. Si se interrumpen, el reporte solo muestra las que alcanzaron a correr y `test-results/.last-run.json` queda como `"interrupted"`. En el reporte, las pruebas marcadas como **flaky** fallaron el primer intento por lentitud del servidor local y pasaron en el reintento.
 
 ## 6. Criterios
 
