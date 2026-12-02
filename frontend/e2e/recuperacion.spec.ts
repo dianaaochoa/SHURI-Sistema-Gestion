@@ -24,8 +24,9 @@ test('E2E-05 · recupera su contraseña con la pregunta secreta y el correo', as
   const temporal = await leerDelCorreo(marca, CONTRASENA_TEMPORAL);
 
   // Entra con la temporal y el sistema le pide crear la suya
+  // El enlace ya trae su usuario escrito (BUG-24)
   await page.getByRole('link', { name: 'Entrar con mi contraseña temporal' }).click();
-  await page.locator('#usuario').fill('e2e.recupera');
+  await expect(page.locator('#usuario')).toHaveValue('e2e.recupera');
   await page.locator('#contrasena').fill(temporal);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(/\/crear-contrasena/);
@@ -33,8 +34,9 @@ test('E2E-05 · recupera su contraseña con la pregunta secreta y el correo', as
   // La política pide 8+ caracteres, mayúscula, número y símbolo
   await page.locator('#nueva').fill('NuevaClave2026!');
   await page.locator('#repetida').fill('NuevaClave2026!');
+  // La pregunta secreta se elige con opciones (selector de pregunta de Félix)
   if (await page.locator('#pregunta').isVisible()) {
-    await page.locator('#pregunta').selectOption({ index: 1 });
+    await page.getByRole('radio', { name: /primera mascota/ }).check();
     await page.locator('#respuesta').fill(RESPUESTA);
   }
   await page.locator('button[type="submit"]').click();

@@ -4,6 +4,7 @@ import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validatio
 import { Router } from '@angular/router';
 import { AuthService } from '../auth.service';
 import { REQUISITOS } from '../contrasena';
+import { SelectorPreguntaComponent } from '../../compartido/selector-pregunta/selector-pregunta.component';
 
 const NIVELES = [
   { etiqueta: 'Muy débil', color: 'var(--color-peligro)' },
@@ -26,7 +27,7 @@ function contrasenasIguales(grupo: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-crear-contrasena',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SelectorPreguntaComponent],
   templateUrl: './crear-contrasena.component.html',
   styleUrl: './crear-contrasena.component.css',
 })

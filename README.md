@@ -47,14 +47,15 @@
 16. [Instalación y ejecución local](#-16-instalación-y-ejecución-local)
 17. [Estructura del repositorio](#-17-estructura-del-repositorio)
 
-**Unidad 4 — Pruebas, liberación y despliegue**
+**Unidades 3 y 4 — Implementación, pruebas, liberación y despliegue**
 
-18. [Pruebas](#-18-pruebas)
-19. [Integración continua (CI)](#-19-integración-continua-ci)
+18. [Pruebas y calidad](#-18-pruebas-y-calidad)
+19. [Integración continua (CI)](#️-19-integración-continua-ci)
 20. [Despliegue en producción](#-20-despliegue-en-producción)
 21. [Monitoreo y logging](#-21-monitoreo-y-logging)
-22. [Proceso de liberación (release)](#-22-proceso-de-liberación-release)
+22. [Liberación y versiones](#-22-liberación-y-versiones)
 23. [Documentación de usuario](#-23-documentación-de-usuario)
+24. [Seguimiento del proyecto](#-24-seguimiento-del-proyecto)
 
 ---
 
@@ -270,10 +271,10 @@ Una tarea se considera terminada cuando:
 | Pantallas de los 5 roles y del portal del cliente en Angular | ✅ Terminado | [`frontend/src/app/`](frontend/src/app/) | Félix |
 | API REST, autenticación con MFA, multisesión y RBAC | ✅ Terminado | [`docs/api/endpoints.md`](docs/api/endpoints.md) | Brisa |
 | Integración del frontend con la API | ✅ Terminado | [`CHANGELOG.md`](CHANGELOG.md) v0.4.0 | Félix, Brisa |
-| Pruebas automatizadas, CI y documentación de pruebas | ✅ Terminado | [Sección 18](#-18-pruebas), [Sección 19](#-19-integración-continua-ci) | Brisa |
+| Pruebas automatizadas, CI y documentación de pruebas | ✅ Terminado | [Sección 18](#-18-pruebas-y-calidad), [Sección 19](#️-19-integración-continua-ci) | Brisa, Félix, Diana |
 | Despliegue en producción (Vercel, Render, Aiven, Brevo) | ✅ Terminado | [Sección 20](#-20-despliegue-en-producción) | Brisa |
-| Proceso de liberación, CHANGELOG y manual de usuario | ✅ Terminado | [Sección 22](#-22-proceso-de-liberación-release), [Sección 23](#-23-documentación-de-usuario) | Brisa |
-| Pull Request `feature/backend` → `develop` → `main` y tag `v1.0.0` | 🔄 En curso | [`docs/release/README.md`](docs/release/README.md) | Brisa → Diana |
+| Proceso de liberación, CHANGELOG y manual de usuario | ✅ Terminado | [Sección 22](#-22-liberación-y-versiones), [Sección 23](#-23-documentación-de-usuario) | Diana, Brisa, Félix |
+| Pull Request `feature/backend` → `develop` → `main` y tag `v1.0.0` | 🔄 En curso | [`docs/release/proceso-de-release.md`](docs/release/proceso-de-release.md) | Brisa → Diana |
 
 ---
 
@@ -922,12 +923,9 @@ ng serve                      # http://localhost:4200
 ```
 SHURI-Sistema-Gestion/
 ├── .github/
-│   ├── workflows/ci.yml             # Integración continua: pruebas del backend y del frontend
 │   ├── CODEOWNERS                   # Revisor obligatorio de los PR
 │   └── pull_request_template.md     # Plantilla de Pull Request
 ├── backend/                         # API REST — Laravel 10
-│   ├── Dockerfile                   # Imagen de producción (PHP 8.3 + Apache) para Render
-│   ├── docker/start.sh              # Arranque: caché de configuración, migraciones y Apache
 │   ├── app/
 │   │   ├── Console/Commands/        # shuri:process-storage, shuri:create-superuser, shuri:reset-superuser
 │   │   ├── Mail/Transport/          # BrevoApiTransport: correo por la API HTTP de Brevo (producción)
@@ -961,8 +959,8 @@ SHURI-Sistema-Gestion/
 ├── docs/
 │   ├── api/endpoints.md             # Guía de la API para el frontend
 │   ├── manual-de-usuario.md         # Manual de usuario por rol
-│   ├── release/README.md            # Proceso de liberación: versionado, checklist y rollback
-│   ├── pruebas/                     # Plan, casos, seguridad, defectos y guía de prueba manual
+│   ├── release/proceso-de-release.md  # Proceso de liberación: versionado, checklist, despliegue y rollback
+│   ├── pruebas/                     # Plan, casos, seguridad, defectos, pruebas del frontend y guía manual
 │   ├── sprints/                     # Registro de sprints y análisis de riesgos
 │   └── diseno/                      # Prototipo exportado de Figma
 │       ├── 01-acceso/ … 06-portal-cliente/   # Pantallas por rol
@@ -977,36 +975,59 @@ SHURI-Sistema-Gestion/
 
 ---
 
-# 📙 UNIDAD 4 — Pruebas, Liberación y Despliegue
+# 📙 UNIDADES 3 y 4 — Implementación, Pruebas, Liberación y Despliegue
 
-## 🧪 18. Pruebas
+## 🧪 18. Pruebas y calidad
 
-La estrategia completa está en [`docs/pruebas/`](docs/pruebas/):
+La estrategia completa está en [`docs/pruebas/`](docs/pruebas/README.md):
 
 | Documento | Contenido |
 |---|---|
-| [Plan de pruebas](docs/pruebas/README.md) | Objetivos, alcance, tipos de prueba, herramientas, entorno, criterios de aceptación y responsables. |
-| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 40 casos con ID, precondiciones, pasos, resultado esperado y obtenido, más la trazabilidad de las 329 pruebas automatizadas a los requisitos. |
-| [Pruebas de seguridad](docs/pruebas/pruebas-de-seguridad.md) | 29 controles organizados según OWASP: autenticación, MFA, sesiones, autorización, inyección, XSS, CSRF, datos sensibles y auditoría. |
-| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | Defectos encontrados con severidad, pasos para reproducir, causa, resolución y estado. |
-| [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | Recorrido completo de una reparación (recepción → diagnóstico → presupuesto → reparación → entrega) en local y en producción. |
+| [Plan de pruebas](docs/pruebas/plan-de-pruebas.md) | Objetivos, alcance, tipos de prueba, herramientas, ambientes, criterios de entrada, salida y aceptación, responsables, calendario y riesgos |
+| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 115 casos con ID, precondiciones, pasos, resultado esperado y obtenido, estado y prueba automática que los respalda; trazabilidad de las 329 pruebas del backend y de las del frontend a los requisitos, y pruebas manuales por rol y en producción |
+| [Pruebas de seguridad](docs/pruebas/pruebas-de-seguridad.md) | Controles organizados según OWASP: autenticación, MFA, sesiones, autorización, inyección SQL, XSS, CSRF, datos sensibles y auditoría |
+| [Registro de defectos](docs/pruebas/registro-de-defectos.md) | 38 defectos con severidad, pasos para reproducir, causa, resolución y estado (36 resueltos) |
+| [Pruebas del frontend](docs/pruebas/pruebas-frontend.md) | Unitarias de Angular con cobertura, E2E con Playwright y revisión de diseño adaptativo |
+| [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | Recorrido completo de una reparación (recepción → diagnóstico → presupuesto → reparación → entrega) en local y en producción |
+| [Manual de usuario](docs/manual-de-usuario.md) | Cómo entrar, credenciales de prueba y flujos principales de cada rol y del portal |
 
-**Resumen de las pruebas automatizadas**
+### 18.1 Resumen de las pruebas automatizadas
 
 | Tipo | Herramienta | Cantidad | Resultado |
 |---|---|---:|---|
 | Unitarias del backend | PHPUnit | 6 | ✅ |
 | Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 323 | ✅ |
-| Seguridad (incluidas en las anteriores) | PHPUnit | 81+ | ✅ |
-| Unitarias del frontend (formatos, órdenes, chat, tokens, interceptores, bloqueo al guardar, fotos) | Jasmine + Karma | 56 | ✅ |
-| End-to-end en navegador real (acceso, MFA, bloqueo, recuperación, rutas seguras, recepción, portal) | Playwright | 16 | ✅ |
-| **Total** | | **402** | **✅ 0 fallas** |
+| Seguridad (incluidas en las anteriores) | PHPUnit + revisión OWASP | 81+ | ✅ |
+| Formato del código PHP | Laravel Pint (`pint --test`) | — | ✅ sin problemas |
+| Unitarias del frontend (acceso, interceptores, guards, permisos, POS, Excel, QR, órdenes, fotos, chat y bloqueo al guardar) | Jasmine + Karma | 121 | ✅ |
+| Compilación de producción del frontend | Angular CLI | — | ✅ sin errores |
+| End-to-end en navegador real (acceso, MFA, bloqueo, recuperación, rutas seguras, taller, portal, venta y sesiones) | Playwright | 18 | ✅ |
+| **Total automatizadas** | | **468** | **✅ 0 fallas** (1 dic 2026) |
+
+### 18.2 Cómo ejecutar las pruebas
 
 ```bash
-cd backend && php artisan test                                          # 329 pruebas
-cd frontend && npm run test:cobertura                                    # Karma + reporte de cobertura en coverage/
-cd frontend && npm run e2e                                               # Playwright: base shuri_e2e, API :8010 y Angular :4300
+# Backend (requiere la base shuri_test en MySQL)
+cd backend
+php artisan test                     # toda la suite (329)
+php artisan test --filter=PosTest    # un solo archivo
+vendor/bin/pint --test               # formato del código
+
+# Frontend
+cd frontend
+npx ng build                         # compilación de producción
+npm run test:cobertura               # Karma + reporte de cobertura en coverage/
+npm run e2e                          # Playwright: base shuri_e2e, API :8010 y Angular :4300
+npm run e2e:ver                      # lo mismo con el navegador visible y más lento (para presentar)
 ```
+
+Las mismas pruebas corren automáticamente en cada Pull Request ([sección 19](#️-19-integración-continua-ci)).
+
+### 18.3 Reportar un error
+
+**Issues → New issue → 🐞 Bug**. La plantilla pide la severidad, los pasos para reproducirlo y el resultado esperado y obtenido. El PR que lo corrige debe incluir `Closes #número`.
+
+---
 
 ## ⚙️ 19. Integración continua (CI)
 
@@ -1016,11 +1037,15 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en **Gi
 |---|---|
 | **Backend · Laravel** | Levanta MySQL 8 en un contenedor → instala PHP 8.3 y las dependencias de Composer → **revisa el formato con Laravel Pint** (`pint --test`) → prepara el `.env` de pruebas → `php artisan test` (329 pruebas). |
 | **Frontend · Angular** | Instala Node 20 y las dependencias (`npm ci`) → `ng build --configuration production` → pruebas unitarias en Chrome headless con reporte de cobertura (se guarda como artefacto de la ejecución). |
-| **End-to-end · Playwright** | Corre después de los dos anteriores: levanta MySQL con la base `shuri_e2e`, prepara la API de pruebas (puerto 8010) y Angular (puerto 4300) y recorre en Chromium los 16 flujos de [`frontend/e2e/`](frontend/e2e/) (acceso, MFA, bloqueo, recuperación, rutas seguras, taller y portal). El reporte con capturas y *traces* de cualquier falla se guarda como artefacto `reporte-e2e`. |
+| **End-to-end · Playwright** | Corre después de los dos anteriores: levanta MySQL con la base `shuri_e2e`, prepara la API de pruebas (puerto 8010) y Angular (puerto 4300) y recorre en Chromium las 18 pruebas de [`frontend/e2e/`](frontend/e2e/) (acceso, MFA, bloqueo, recuperación, rutas seguras, taller, portal, venta en el POS y "Mis sesiones"). El reporte con capturas y *traces* de cualquier falla se guarda como artefacto `reporte-e2e`. |
 
 Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#74-definition-of-done)). Cada ejecución queda en la pestaña [Actions](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions) con su registro completo.
 
+---
+
 ## 🌐 20. Despliegue en producción
+
+> **Estado (1 dic 2026):** el sistema está publicado y funcionando en producción con las direcciones de esta sección ([`render.yaml`](render.yaml), [`backend/Dockerfile`](backend/Dockerfile), [`frontend/vercel.json`](frontend/vercel.json)).
 
 ### 20.1 Arquitectura de producción
 
@@ -1031,7 +1056,7 @@ Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#7
 | Base de datos | **Aiven** (MySQL 8, plan gratuito) | Conexión cifrada con SSL | Las migraciones corren al arrancar la API. |
 | Correo (MFA, avisos) | **Brevo** (API HTTP) | `https://api.brevo.com/v3/smtp/email` | `MAIL_MAILER=brevo` ([`BrevoApiTransport`](backend/app/Mail/Transport/BrevoApiTransport.php)): el plan gratuito de Render bloquea los puertos SMTP, la API va por HTTPS. |
 
-El repositorio pertenece a la cuenta de la líder, así que Vercel y Render no reciben el aviso automático de cada *push*: cada liberación se publica a mano siguiendo el [proceso de liberación](docs/release/README.md).
+El repositorio pertenece a la cuenta de la líder, así que Vercel y Render no reciben el aviso automático de cada *push*: cada liberación se publica a mano siguiendo el [proceso de liberación](docs/release/proceso-de-release.md).
 
 Los tres servicios dan **HTTPS** automático. La API está detrás del proxy de Render, que termina el HTTPS (`TRUSTED_PROXIES=*`), así que Laravel envía la cabecera HSTS.
 
@@ -1125,17 +1150,28 @@ Las capturas de pantalla de la aplicación en producción se guardan en [`docs/e
 
 Las contraseñas, tokens, códigos MFA y contraseñas temporales **nunca** se escriben en los logs ni en `sent_emails`.
 
-## 📦 22. Proceso de liberación (release)
+## 🚀 22. Liberación y versiones
 
-El proceso completo está en [`docs/release/README.md`](docs/release/README.md):
+El proceso completo está en [`docs/release/proceso-de-release.md`](docs/release/proceso-de-release.md):
 
-| Parte | Resumen |
+| Tema | Resumen |
 |---|---|
-| Versionado | Semver con tags de Git (`v1.0.0`); cambios por versión en [`CHANGELOG.md`](CHANGELOG.md). |
-| Flujo | `feature/*` → PR a `develop` → PR `release: vX.Y.Z` a `main` → tag y *Release* en GitHub. Correcciones urgentes por `hotfix/*`. |
-| Checklist | CI en verde, pruebas locales, guía de prueba manual, CHANGELOG, migraciones compatibles, sin secretos, variables de entorno. |
-| Despliegue | Primero la API (Render, migraciones automáticas) y después el frontend (Vercel), con prueba rápida en producción. |
-| Rollback | Botón **Rollback** de Render y de Vercel; respaldo con `mysqldump` antes de migraciones que no sean compatibles. |
+| **Versionado** | SemVer `MAYOR.MENOR.PARCHE` con etiquetas de Git (`v0.2.0`, `v0.3.0`… y `v1.0.0` en la entrega final) |
+| **Changelog** | [`CHANGELOG.md`](CHANGELOG.md), en formato *Keep a Changelog* |
+| **Flujo** | `feature/*` → PR a `develop` → PR `release: vX.Y.Z` a `main` → tag y *Release* en GitHub. Correcciones urgentes por `hotfix/*` |
+| **Checklist de liberación** | CI en verde (Pint, PHPUnit, build, Karma y E2E), migraciones desde cero, guía de prueba manual, sin defectos críticos, sin secretos, respaldo de la BD |
+| **Ambientes** | `develop` = staging · `main` = producción |
+| **Despliegue** | Primero la API (Render, migraciones automáticas en Aiven) y después el frontend (`npx vercel --prod`), con prueba de humo en producción |
+| **Rollback** | Botón **Rollback** de Render y de Vercel, `migrate:rollback` (las migraciones tienen `down()`) y restaurar el respaldo con `mysqldump` |
+
+| Versión | Fecha | Contenido |
+|---|---|---|
+| `v0.1.0-sprint2` | 20 oct 2026 | Documentación de las Unidades 1 y 2, prototipo y modelo de datos |
+| `v0.2.0` | 9 nov 2026 | Maquetado de Cajera y Jefe de técnicos |
+| `v0.3.0` | 29 nov 2026 | Backend completo, módulos de Técnico, Administrador y Portal, e integración frontend-backend |
+| `v0.4.0` | 29 nov 2026 | Integración continua, configuración de despliegue, pruebas de seguridad y documentación de pruebas unificada |
+| `v0.5.0` | 1 dic 2026 | Pruebas del frontend, manual de usuario, fotos de las órdenes en el servidor y ajustes de producción |
+| `v1.0.0` | Por publicar | Despliegue en producción, E2E con base propia en el CI, Pint en el CI y correcciones de producción ([Sin publicar](CHANGELOG.md#sin-publicar)) |
 
 ## 📖 23. Documentación de usuario
 
@@ -1144,6 +1180,15 @@ El proceso completo está en [`docs/release/README.md`](docs/release/README.md):
 | [Manual de usuario](docs/manual-de-usuario.md) | Personal del taller y clientes: cómo entrar, cuentas de prueba y los flujos de cada rol. |
 | [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | Quien prueba o evalúa el sistema: el caso completo de una reparación paso a paso. |
 | [Guía de la API](docs/api/endpoints.md) | Desarrolladores: cada endpoint con permisos, parámetros y respuestas. |
+
+---
+
+## 📊 24. Seguimiento del proyecto
+
+- **Tareas:** cada tarea es una [Issue](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/issues) asignada por la líder, con su criterio de terminado y el criterio de la rúbrica que cubre.
+- **Sprints:** cada sprint es un [Milestone](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/milestones) con fecha de cierre y porcentaje de avance.
+- **Cierre de tareas:** el PR que resuelve una tarea incluye `Closes #número`; la líder lo aprueba y cierra la tarea como completada.
+- **Registro por sprint:** [`docs/sprints/`](docs/sprints/README.md), con planeado contra entregado y riesgos actualizados.
 
 ---
 
