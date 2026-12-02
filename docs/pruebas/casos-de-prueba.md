@@ -2,7 +2,7 @@
 
 Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizado indica la prueba que lo ejecuta (`archivo › prueba` o `archivo::prueba`), dentro de `backend/tests/`, y se vuelve a ejecutar en cada Pull Request con GitHub Actions.
 
-**Última ejecución:** 29 de noviembre de 2026 · `php artisan test` → **313 pruebas aprobadas (1,775 verificaciones)** · `ng build` sin errores · `ng test` 1 de 1. **30 de noviembre y 1 de diciembre:** `ng test` 66 de 66 y Playwright 9 de 9 (Félix, [pruebas-frontend.md](pruebas-frontend.md)).
+**Última ejecución:** 1 de diciembre de 2026 · `php artisan test` → **329 pruebas aprobadas (1,869 verificaciones)** · `vendor/bin/pint --test` sin problemas · `ng build` sin errores · `ng test` **121 de 121** · Playwright **18 de 18** ([§3.1](#31-pruebas-del-frontend) y [pruebas-frontend.md](pruebas-frontend.md)).
 
 **Estados:** ✅ Aprobado · ❌ Fallido · ⏸️ Bloqueado · ⏳ Pendiente (aún no ejecutado)
 
@@ -10,10 +10,10 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 
 | Sección | Contenido |
 |---|---|
-| [1. Casos principales](#1-casos-de-prueba-principales) | 33 casos de los flujos más importantes (CP-01 a CP-33) |
+| [1. Casos principales](#1-casos-de-prueba-principales) | 40 casos de los flujos más importantes (CP-01 a CP-40; CP-34 a CP-40 agregados con el despliegue) |
 | [2. Casos detallados por módulo](#2-casos-detallados-por-módulo) | 68 casos por módulo (CP-AUT, CP-MFA, CP-SES, CP-REC, CP-SEG, CP-TAL, CP-POS, CP-CAJ, CP-INV, CP-POR, CP-CHT, CP-E2E, CP-UI) |
-| [3. Trazabilidad](#3-trazabilidad-pruebas-automatizadas-por-archivo) | Pruebas automáticas por archivo y requisitos que cubren |
-| [4. Pruebas manuales](#4-pruebas-manuales-de-integración-frontend--backend) | Pruebas manuales de integración por rol (CPM-01 a CPM-06) |
+| [3. Trazabilidad](#3-trazabilidad-pruebas-automatizadas-por-archivo) | Pruebas automáticas por archivo y requisitos que cubren; [3.1](#31-pruebas-del-frontend): pruebas unitarias y E2E del frontend |
+| [4. Pruebas manuales](#4-pruebas-manuales-de-integración-frontend--backend) | Pruebas manuales de integración por rol (CPM-01 a CPM-06) y en producción (CPM-07) |
 | [5. Resumen](#5-resumen) | Totales y última ejecución |
 
 ---
@@ -73,6 +73,18 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-32 | Factura individual (simulada) | Venta pagada | 1. `POST /invoices` con datos fiscales. | XML con estructura CFDI 4.0 y leyenda de simulación; gasta un timbre. | Igual al esperado | ✅ | `Invoicing/InvoiceTest::cashier_issues_an_individual_invoice_with_the_customer_fiscal_data`, `the_xml_has_the_cfdi_structure_and_the_simulated_legend` |
 | CP-33 | Cambios de configuración quedan auditados | Administrador | 1. `PUT /settings`. 2. `GET /audit-logs`. | El cambio aparece en la bitácora con el valor anterior y el nuevo. | Igual al esperado | ✅ | `Admin/ConfigurationTest::admin_saves_settings_and_each_change_goes_to_the_audit_log` |
 
+### 1.5 Agregados en la versión 1.0.0 (despliegue)
+
+| ID | Descripción | Precondiciones | Pasos | Resultado esperado | Resultado obtenido | Estado | Prueba automatizada |
+|---|---|---|---|---|---|---|---|
+| CP-34 | Las fotos de recepción las ve el técnico | Orden asignada a un técnico | 1. Cajera sube 2 fotos. 2. Técnico abre la orden. 3. Abrir el enlace de la foto sin token. 4. Abrir la foto sin firma. | Las 2 fotos aparecen; con firma abre (200), sin firma `403`. Queda en la bitácora de la orden. | Igual al esperado | ✅ | `Workshop/OrderPhotoTest::reception_photos_from_the_counter_are_seen_by_the_technician` |
+| CP-35 | El técnico solo sube fotos a sus órdenes | Orden de otro técnico | 1. `POST /service-orders/{folio}/photos`. | `403`. Máximo 6 fotos de recepción; solo imágenes. | Igual al esperado | ✅ | `Workshop/OrderPhotoTest::a_technician_cannot_add_photos_to_someone_elses_order`, `reception_photos_are_limited_to_six_and_only_images_are_accepted` |
+| CP-36 | Alta y desactivación de cajas | Administrador; cajera con turno abierto en Caja 01 | 1. Agregar Caja 02. 2. Desactivar Caja 01. 3. Cajera abre turno en una caja desactivada. | Caja 02 creada y disponible; Caja 01 no se desactiva con turno abierto; una caja desactivada no se puede abrir. | Igual al esperado | ✅ | `Admin/ConfigurationTest::admin_adds_a_cash_register_and_cashiers_can_open_it` y 3 más |
+| CP-37 | El jefe manda una foto del avance y el cliente no puede mandar fotos | Conversación de un equipo | 1. Jefe envía foto con pie. 2. Cliente lee el chat. 3. Cliente intenta subir una foto. | El cliente ve la foto; el intento del cliente responde `404`/`403` y no se guarda nada. | Igual al esperado | ✅ | `Chat/ChatTest::the_head_sends_a_progress_photo_and_the_customer_sees_it`, `the_customer_cannot_send_photos_to_the_head` |
+| CP-38 | Correo por la API de Brevo | `MAIL_MAILER=brevo` | 1. Enviar un correo con adjunto. 2. Simular una llave rechazada. | Se llama a `api.brevo.com` con la llave, remitente, destinatario y adjunto; si Brevo rechaza, se registra el error. | Igual al esperado | ✅ | `Mail/BrevoTransportTest` (2 pruebas) |
+| CP-39 | Garantía pedida en el portal y recibida en caja | Orden entregada con garantía vigente | 1. El cliente pide la garantía en el portal. 2. El técnico intenta enviar su reporte. 3. La cajera recibe el equipo desde la orden. 4. El técnico envía su reporte. | 2: `422` "El equipo todavía no llega a la sucursal…". 3: se recibe la misma garantía (no se crea otra) y pasa a revisión. 4: pasa a "por dictaminar". | Igual al esperado | ✅ | `Workshop/WarrantyTest::a_portal_request_is_received_at_the_counter_and_then_the_technician_can_report` |
+| CP-40 | No se registra dos veces al pulsar varias veces | Cualquier pantalla que guarda | 1. Pulsar "Registrar". 2. Mientras responde el servidor, volver a pulsar o presionar Enter. | Aparece "Guardando…" y el segundo clic o Enter no hace nada; al responder (bien o con error) la pantalla se desbloquea. Las consultas no bloquean. | Igual al esperado | ✅ | `api/carga.spec.ts` (5 pruebas unitarias) |
+
 ---
 
 ## 2. Casos detallados por módulo
@@ -112,7 +124,7 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-SES-03 | No se puede cerrar la sesión de otra persona | Sesión de otro usuario | 1. Intentar cerrarla | 404/403 | Denegado | ✅ | `SessionTest › user_cannot_close_someone_elses_session` |
 | CP-SES-04 | Cerrar todas las demás sesiones | Tres sesiones | 1. `DELETE /auth/sessions` | Solo queda la actual | Solo la actual | ✅ | `SessionTest › close_all_other_sessions_keeps_the_current_one` |
 | CP-SES-05 | El administrador cierra las sesiones de un empleado | Empleado con sesiones | 1. `DELETE /users/{id}/sessions` | Todas cerradas | Cerradas | ✅ | `SessionTest › admin_sees_and_closes_all_sessions_of_a_staff_member` |
-| CP-SES-06 | Pantalla "Mis sesiones" | Integración terminada | 1. Abrir Mi perfil → Sesiones<br>2. Cerrar otra sesión | La otra pestaña regresa al login | "Se cerró la sesión en web."; el token del otro equipo responde 401 | ✅ | `e2e/sesiones-y-recuperacion.spec.ts` · Playwright 1 dic |
+| CP-SES-06 | Pantalla "Mis sesiones" | Integración terminada | 1. Abrir Mi perfil → Sesiones<br>2. Cerrar otra sesión | La otra pestaña regresa al login | "Se cerró la sesión en web."; el token del otro equipo responde 401 | ✅ | E2E-15 (`e2e/venta-y-sesiones.spec.ts`) · Playwright 1 dic |
 
 ### 2.4 Recuperación de contraseña
 
@@ -124,7 +136,7 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | CP-REC-04 | La recuperación vence a los 15 minutos | Recuperación de hace 16 min | 1. Responder | Rechazada | Rechazada | ✅ | `PasswordRecoveryTest › recovery_expires_after_fifteen_minutes` |
 | CP-REC-05 | La contraseña temporal no se guarda en texto plano | — | 1. Revisar la BD | Solo hash | Solo hash | ✅ | `PasswordRecoveryTest › temporary_password_is_not_stored_in_plain_text` |
 | CP-REC-06 | El cliente recupera su acceso por correo | Cliente del portal | 1. Recuperar con su correo | Recibe contraseña temporal | Correcto | ✅ | `PasswordRecoveryTest › customer_recovers_portal_access_with_email` |
-| CP-REC-07 | Recuperación desde el navegador | Frontend integrado | 1. "Olvidé mi contraseña" → responder → crear contraseña | Entra con la nueva contraseña | Entra a `/tecnico/inicio`; la contraseña anterior responde 422. El enlace a la temporal no llena el usuario (BUG-24) | ✅ | `e2e/sesiones-y-recuperacion.spec.ts` · Playwright 1 dic |
+| CP-REC-07 | Recuperación desde el navegador | Frontend integrado | 1. "Olvidé mi contraseña" → responder → crear contraseña | Entra con la nueva contraseña | Entra a crear su contraseña y después a su inicio; el enlace a la temporal ya trae el usuario (BUG-24 corregido) | ✅ | E2E-05 (`e2e/recuperacion.spec.ts`) · Playwright 1 dic |
 
 ### 2.5 Control de acceso y seguridad
 
@@ -185,8 +197,8 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | ID | Descripción | Precondiciones | Pasos | Resultado esperado | Resultado obtenido | Estado | Evidencia |
 |---|---|---|---|---|---|---|---|
 | CP-E2E-01 | Cada rol llega a su módulo | Frontend + API + BD | 1. Entrar con `admin`, `jefe`, `carlos` y `sofia` | Cada uno ve su inicio y su menú | Cada rol llega a su inicio con su menú (administrador con el súper usuario) | ✅ | `e2e/acceso.spec.ts` · Playwright 1 dic |
-| CP-E2E-02 | Venta completa desde el POS | Turno abierto | 1. Buscar producto → agregar → cobrar | Ticket y stock actualizado en la BD | Venta V-2026-00001 `paid` por $890.00 con su pago; stock de 6 a 5 | ✅ | `e2e/punto-de-venta.spec.ts` · Playwright 1 dic |
-| CP-E2E-03 | Orden de principio a fin | Usuarios de prueba | 1. Cajera recibe → jefe asigna → técnico diagnostica → cliente aprueba en el portal | El estado se ve igual en los cuatro roles | — | ⏳ | `e2e/orden-completa.spec.ts` (`test.fixme`, pasos escritos); cubierto por la prueba de API del flujo completo y CPM-01 a CPM-06 |
+| CP-E2E-02 | Venta completa desde el POS | Turno abierto | 1. Buscar producto → agregar → cobrar | Ticket y stock actualizado en la BD | Venta V-2026-00001 `paid` por $890.00 con su pago; stock de 6 a 5 | ✅ | E2E-14 (`e2e/venta-y-sesiones.spec.ts`) · Playwright 1 dic |
+| CP-E2E-03 | Orden de principio a fin | Usuarios de prueba | 1. Cajera recibe → jefe asigna → técnico diagnostica → cliente aprueba en el portal | El estado se ve igual en los cuatro roles | Por partes: recepción con folio (E2E-12), la orden en el tablero del jefe y en la lista del técnico (E2E-10, E2E-11) y el portal del cliente (E2E-13); falta el recorrido en una sola prueba | ⏳ | `e2e/taller-y-portal.spec.ts`; el flujo completo lo cubren la prueba de API `full_mvp_flow_from_reception_to_the_customer_portal` y CPM-01 a CPM-07 |
 | CP-UI-01 | Diseño adaptativo (RNF-03) | — | 1. Revisar cada módulo en 360, 768, 1366 y 1920 px | Sin desbordes; igual a Figma | Sin desbordes en 768, 1366 y 1920; a 360 px el punto de venta se desplaza 11 px (BUG-25) | ✅ | Revisión de Félix 30 nov ([pruebas-frontend.md §3](pruebas-frontend.md#3-diseño-adaptativo-cp-ui-01)) |
 | CP-UI-02 | Compilación del frontend | — | 1. `ng build` | Sin errores ni avisos | 0 errores, 0 avisos | ✅ | Ejecución del 29 nov sobre `e68f69c` |
 
@@ -207,16 +219,17 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | `Admin/UserManagementTest` | 10 | RF-01, RF-14 |
 | `Admin/RolePermissionsTest` | 4 | RF-01 |
 | `Admin/SuperUserTest` | 8 | RF-01 |
-| `Admin/ConfigurationTest` | 6 | RF-09, RF-14 |
+| `Admin/ConfigurationTest` | 11 | RF-09, RF-13, RF-14 |
 | `Admin/ReportTest` | 1 | Reportes (AD2) |
 | `Workshop/ReceptionTest` | 19 | RF-03, RF-06, RF-17 |
 | `Workshop/AssignmentTest` | 14 | RF-04 |
 | `Workshop/WorkbenchTest` | 17 | RF-05 |
 | `Workshop/QuoteTest` | 20 | RF-07, RF-10 |
 | `Workshop/PartsTest` | 11 | RF-05, RF-15 |
-| `Workshop/WarrantyTest` | 11 | RF-11 |
+| `Workshop/WarrantyTest` | 12 | RF-11 |
 | `Workshop/StorageTest` | 8 | RF-09 |
 | `Workshop/CustomerDirectoryTest` | 3 | RF-03 |
+| `Workshop/OrderPhotoTest` | 5 | RF-03, RF-05 (fotos de recepción y evidencias) |
 | `Pos/PosTest` | 16 | RF-02, RF-08, RF-14, RNF-04 |
 | `Pos/ReturnTest` | 6 | Devoluciones y notas de crédito (C3) |
 | `Cash/CashShiftTest` | 14 | RF-13 |
@@ -225,12 +238,48 @@ Casos derivados del [plan de pruebas](plan-de-pruebas.md). Cada caso automatizad
 | `Purchasing/PurchaseTest` | 11 | RF-15 |
 | `Invoicing/InvoiceTest` | 8 | RF-16 |
 | `Portal/PortalTest` | 9 | RF-06, RF-07 |
-| `Chat/ChatTest` | 11 | RF-12 |
+| `Chat/ChatTest` | 14 | RF-12 |
+| `Mail/BrevoTransportTest` | 2 | RF-17 (correos en producción) |
 | `Security/SecurityHeadersTest` | 3 | RNF-01 |
 | `ExampleTest` | 1 | Arranque de la aplicación |
 | `Unit/OrderStatusFlowTest` | 5 | Diagrama de estados (README §14.4) |
 | `Unit/ExampleTest` | 1 | — |
-| **Total** | **313** | |
+| **Total** | **329** | |
+
+### 3.1 Pruebas del frontend
+
+**Unitarias** (Jasmine + Karma, `npm run test:cobertura`) · 121 pruebas · 1 dic 2026: ✅ 121 de 121. Las de Félix (acceso, interceptor, guards, permisos, POS, Excel y QR) están detalladas en [pruebas-frontend.md §1.2](pruebas-frontend.md#12-qué-se-prueba); estas son las que se agregaron con las fotos, el chat y el bloqueo "Guardando…":
+
+| Archivo | Pruebas | Qué verifica |
+|---|---:|---|
+| `compartido/formato.spec.ts` | 5 | Importes en pesos, fechas, horas, duraciones y saludo (reglas de Figma) |
+| `compartido/fotos-orden/imagen.spec.ts` | 4 | Conversión de la foto reducida al archivo que se sube; nombres `.jpg` |
+| `compartido/fotos-orden/fotos-orden.component.spec.ts` | 6 | Miniaturas, texto de vacío, máximo de fotos, quitar, "Guardando fotos…" y motivo del error, vista grande |
+| `cajera/ordenes/ordenes.api.spec.ts` | 14 | Estado en pantalla según el estado de la API, fotos de recepción vs. evidencias, folios y teléfonos |
+| `jefe/mensajes/mensajes.spec.ts` | 6 | Mensajes del chat (cliente, jefe, foto del avance, avisos) e iniciales del jefe |
+| `api/api.spec.ts` | 13 | Tokens del personal y del portal, mensajes de error de la API e interceptor (token, JSON, contraseña temporal) |
+| `api/carga.spec.ts` | 5 | Bloqueo "Guardando…" (CP-40) |
+| `acceso/auth.spec.ts` | 2 | Turnos asignados y normalización de la respuesta secreta |
+
+**End-to-end** (Playwright en navegador real, `npm run e2e`, base `shuri_e2e`) · 18 pruebas · 1 dic 2026: ✅ 18 de 18. Las E2E de Brisa y de Félix se unieron en una sola suite con base propia (las de Félix que repetían un flujo quedaron como el mismo caso):
+
+| ID | Archivo | Flujo | Casos que cubre |
+|---|---|---|---|
+| E2E-01 | `e2e/acceso.spec.ts` | Cada rol (admin, jefe, técnico, cajera) entra a su propio inicio | CP-01, CP-08, CP-E2E-01 |
+| E2E-02 | `e2e/acceso.spec.ts` | Contraseña equivocada: no entra y ve el motivo | CP-03 |
+| E2E-03 | `e2e/acceso.spec.ts` | MFA: pide el código, rechaza uno equivocado y entra con el del correo | CP-01, CP-02, CP-MFA-07 |
+| E2E-04 | `e2e/acceso.spec.ts` | Tres intentos equivocados bloquean la cuenta | CP-03 |
+| E2E-05 | `e2e/recuperacion.spec.ts` | Pregunta secreta → contraseña temporal por correo → el enlace ya trae el usuario (BUG-24) → crear una nueva | CP-04, CP-05, CP-06, CP-REC-07 |
+| E2E-06 | `e2e/rutas-seguras.spec.ts` | Sin sesión, las pantallas internas regresan al acceso (personal y portal) | CP-08 |
+| E2E-07, E2E-08 | `e2e/rutas-seguras.spec.ts` | El técnico no abre pantallas del administrador; la cajera no abre las del jefe | CP-09, CP-SEG-11 |
+| E2E-09 | `e2e/rutas-seguras.spec.ts` | La API responde 401 sin token o con token inventado, y 403 sin permiso | CP-08, CP-SEG-11 |
+| E2E-10, E2E-11 | `e2e/taller-y-portal.spec.ts` | El técnico ve su orden asignada; el jefe ve las órdenes del taller | CP-12 |
+| E2E-12 | `e2e/taller-y-portal.spec.ts` | La cajera abre turno, recibe un equipo de un cliente existente con anticipo y la orden queda con folio | CP-10 |
+| E2E-13 | `e2e/taller-y-portal.spec.ts` | El cliente entra a su portal y solo ve sus equipos | CP-28 |
+| E2E-14 | `e2e/venta-y-sesiones.spec.ts` | Venta en el punto de venta: busca por SKU, cobra exacto, ve el folio `V-…` y el stock baja 1 en la API | CP-19, CP-E2E-02 |
+| E2E-15 | `e2e/venta-y-sesiones.spec.ts` | "Mis sesiones": con otra sesión abierta, "Cerrar todas las demás" y el token del otro equipo responde 401 | CP-07, CP-SES-06 |
+
+Antes de las pruebas, `e2e/calentar.setup.ts` hace las primeras peticiones a la API para que ninguna prueba espere la compilación inicial de Laravel.
 
 ---
 
@@ -246,6 +295,7 @@ Cada pantalla se probó en el navegador contra la API local, con el rol que la u
 | CPM-04 | Técnico | Equipos asignados, banco de trabajo con cronómetro, garantías, refacciones, historial | Funciona contra la API | ✅ |
 | CPM-05 | Administrador | Inicio, reportes, cortes, catálogo y precios, proveedores, facturación, usuarios y permisos, bitácora, configuración | Funciona contra la API | ✅ |
 | CPM-06 | Cliente (portal) | Acceso, mis equipos, seguimiento, aprobar presupuesto, garantía, chat, autofactura, calificación | Funciona contra la API | ✅ |
+| CPM-07 | Todos (producción) | Flujo completo de una reparación en https://shuri-six.vercel.app siguiendo la [guía de prueba manual](guia-de-prueba-manual.md): MFA por correo real, recepción con fotos, asignación, diagnóstico, cotización con fotos, aprobación en el portal, chat con foto del avance, reparación y entrega | Funciona en producción; los defectos encontrados (BUG-26 a BUG-38) quedaron corregidos | ✅ |
 
 **Pasos generales de cada prueba manual:** 1) Levantar `php artisan serve` y `ng serve`. 2) Entrar con un usuario del rol. 3) Hacer la acción en la pantalla. 4) Verificar el cambio en la respuesta de la API (pestaña *Network*) y en la base de datos. 5) Recargar la página y confirmar que el dato persiste.
 
@@ -255,10 +305,10 @@ Cada pantalla se probó en el navegador contra la API local, con el rol que la u
 
 | Sección | Casos | ✅ | ⏳ |
 |---|---|---|---|
-| 1. Casos principales (CP-01 a CP-33) | 33 | 33 | 0 |
+| 1. Casos principales (CP-01 a CP-40) | 40 | 40 | 0 |
 | 2. Casos detallados por módulo | 68 | 64 | 4 |
-| 4. Pruebas manuales por rol (CPM-01 a CPM-06) | 6 | 6 | 0 |
-| **Total** | **107** | **103** | **4** |
+| 4. Pruebas manuales por rol y en producción (CPM-01 a CPM-07) | 7 | 7 | 0 |
+| **Total** | **115** | **111** | **4** |
 
 ### Detalle de la sección 2
 
@@ -275,4 +325,4 @@ Cada pantalla se probó en el navegador contra la API local, con el rol que la u
 | Interfaz y E2E | 5 | 4 | 1 |
 | **Total** | **68** | **64** | **4** |
 
-Quedan 4 casos pendientes: CP-E2E-03 (orden completa con Playwright, Félix) y CP-SEG-08, CP-SEG-09 y CP-SEG-10 (pruebas de seguridad de Brisa). Los casos E2E de Félix corren con Playwright desde el 1 de diciembre ([pruebas-frontend.md](pruebas-frontend.md)).
+Quedan 4 casos pendientes: CP-E2E-03 (orden completa con Playwright, Félix) y CP-SEG-08, CP-SEG-09 y CP-SEG-10 (pruebas de seguridad de Brisa). Los casos E2E de Félix corren con Playwright desde el 1 de diciembre, dentro de la suite única de [§3.1](#31-pruebas-del-frontend) ([pruebas-frontend.md](pruebas-frontend.md)).

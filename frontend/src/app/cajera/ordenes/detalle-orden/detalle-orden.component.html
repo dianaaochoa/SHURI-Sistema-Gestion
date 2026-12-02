@@ -74,6 +74,13 @@
       <p class="dato"><span>Recibido</span><strong>{{ cuando(o.recibido) }}</strong></p>
     }
     @default {
+      @if (garantiaPorRecibir()) {
+        <div class="caja">
+          <p class="caja__titulo caja__titulo--advertencia">Garantía solicitada en el portal · el equipo aún no llega</p>
+          <p>{{ o.garantia!.falla }}</p>
+          <p>Cuando el cliente traiga el equipo, recíbelo aquí para que pase a revisión con el técnico.</p>
+        </div>
+      }
       <p class="dato"><span>Trabajo</span><strong>{{ o.trabajo }}</strong></p>
       @if (enMostrador()) {
         <p class="dato"><span>{{ o.estado === 'sin-reparacion' ? 'Avisado' : 'Listo desde' }}</span><strong>{{ cuando(o.listaDesde!) }}</strong></p>
@@ -183,7 +190,12 @@
         </button>
       }
       @default {
-        @if (enMostrador()) {
+        @if (garantiaPorRecibir()) {
+          <!-- El cliente pidió la garantía en el portal: al traer el equipo, caja lo recibe y pasa a revisión -->
+          <button type="button" class="boton boton--primario boton--44" (click)="accion.emit('garantia')">
+            <img src="assets/ordenes/escudo-blanco.svg" width="16" height="16" alt="" />Recibir equipo en garantía
+          </button>
+        } @else if (enMostrador()) {
           <button type="button" class="boton boton--primario boton--44" (click)="accion.emit('entregar')">
             <img src="assets/ordenes/paquete-blanco.svg" width="16" height="16" alt="" />Entregar equipo
           </button>

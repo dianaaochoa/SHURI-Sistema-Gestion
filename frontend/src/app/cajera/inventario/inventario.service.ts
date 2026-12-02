@@ -169,8 +169,10 @@ export class InventarioService {
    */
   ponerProveedores(lista: ProveedorApi[]): void {
     this.proveedoresApi = lista;
+    // Siempre se reemplaza (aunque venga vacía): con la API nunca se muestran los proveedores de prueba,
+    // que no existen en la base y harían fallar la entrada con "no está dado de alta"
     const activos = lista.filter((p) => p.is_active).map((p) => p.name);
-    if (activos.length) PROVEEDORES.splice(0, PROVEEDORES.length, ...activos);
+    PROVEEDORES.splice(0, PROVEEDORES.length, ...activos);
   }
 
   /** Días de crédito del proveedor (para la fecha de vencimiento de una compra a crédito). */

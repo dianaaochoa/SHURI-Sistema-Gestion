@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SaleReturn extends Model
 {
     protected $table = 'sale_returns';
+
     const UPDATED_AT = null;
 
     protected $fillable = [

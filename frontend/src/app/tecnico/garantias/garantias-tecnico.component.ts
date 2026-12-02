@@ -12,6 +12,7 @@ type Vista = 'todas' | 'en-revision' | 'por-dictaminar' | 'en-reparacion';
 
 /** Cómo ve el técnico cada etapa (Figma T4.1). */
 const ETAPAS: Record<EtapaGarantia, { texto: string; tono: string; accion: string }> = {
+  'por-recibir': { texto: 'Falta que llegue el equipo', tono: 'neutro', accion: 'Ver' },
   'en-revision': { texto: 'Por revisar', tono: 'advertencia', accion: 'Revisar' },
   'por-dictaminar': { texto: 'Esperando dictamen', tono: 'info', accion: 'Ver reporte' },
   'en-reparacion': { texto: 'Garantía en reparación', tono: 'exito', accion: 'Abrir banco' },
@@ -70,7 +71,7 @@ export class GarantiasTecnicoComponent {
 
   /** Primero las que hay que revisar y, dentro de cada etapa, las que se pidieron antes. */
   protected readonly renglones = computed(() => {
-    const orden: EtapaGarantia[] = ['en-revision', 'por-dictaminar', 'en-reparacion'];
+    const orden: EtapaGarantia[] = ['en-revision', 'por-dictaminar', 'en-reparacion', 'por-recibir'];
     const vista = this.vista();
     const lista = vista === 'todas' ? this.abiertas() : this.de(vista);
     return [...lista]

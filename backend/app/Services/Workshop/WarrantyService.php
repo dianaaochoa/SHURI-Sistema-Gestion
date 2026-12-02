@@ -50,7 +50,17 @@ class WarrantyService
                 ]);
             }
 
-            if (Warranty::where('service_order_id', $order->id)->whereIn('status', self::ACTIVE)->exists()) {
+            $active = Warranty::where('service_order_id', $order->id)->whereIn('status', self::ACTIVE)->first();
+
+            // El cliente la pidió en el portal y ahora trae el equipo: la caja recibe esa misma solicitud
+            if ($active && $cashier && $active->status === 'requested') {
+                $received = $this->receive($active, $cashier);
+                $this->log($received, $cashier, "En mostrador: {$reason}", false);
+
+                return $received;
+            }
+
+            if ($active) {
                 throw ValidationException::withMessages([
                     'service_order' => 'Esta orden ya tiene una garantía en proceso.',
                 ]);
@@ -123,6 +133,9 @@ class WarrantyService
     public function review(Warranty $warranty, User $technician, string $report): Warranty
     {
         $this->expectTechnician($warranty, $technician);
+        if ($warranty->status === 'requested') {
+            throw ValidationException::withMessages(['status' => 'El equipo todavía no llega a la sucursal: la caja debe recibirlo antes de revisar la garantía.']);
+        }
         $this->expect($warranty, ['in_review'], 'Esta garantía no está en revisión.');
 
         $warranty->forceFill(['status' => 'awaiting_ruling', 'technician_review' => $report])->save();

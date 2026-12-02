@@ -1,15 +1,17 @@
 import { diasGarantia, Orden, sumarDias } from '../../cajera/ordenes/ordenes.service';
 
 /** Pestañas de Garantías (Figma J4.1). */
-export type EtapaGarantia = 'por-dictaminar' | 'en-revision' | 'en-reparacion' | 'cerrada';
+export type EtapaGarantia = 'por-recibir' | 'por-dictaminar' | 'en-revision' | 'en-reparacion' | 'cerrada';
 
 /**
+ * Por recibir: el cliente la pidió en el portal y el equipo todavía no llega (la caja lo recibe).
  * En revisión: el técnico aún no manda su reporte. Por dictaminar: ya lo mandó y falta el dictamen del jefe.
  * En reparación: el jefe ya dictaminó y el equipo sigue en el taller. Cerrada: lista para entregar o entregada.
  */
 export function etapaGarantia(o: Orden): EtapaGarantia | null {
   if (!o.garantia) return null;
   if (o.estado !== 'en-garantia') return 'cerrada';
+  if (o.garantia.estadoApi === 'requested') return 'por-recibir';
   if (o.garantia.decision) return 'en-reparacion';
   return o.garantia.reporte ? 'por-dictaminar' : 'en-revision';
 }

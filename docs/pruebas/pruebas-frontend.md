@@ -1,13 +1,13 @@
 # 🧪 Pruebas del frontend · SHURI
 
-Pruebas de Angular a cargo de **Félix Gael Martínez Saldívar** (Frontend / UX-UI), según el [plan de pruebas](plan-de-pruebas.md#3-tipos-de-prueba): unitarias con Jasmine + Karma, funcionales E2E con Playwright y revisión de diseño adaptativo.
+Pruebas de Angular de **Félix Gael Martínez Saldívar** (Frontend / UX-UI) y **Brisa Luna** (integración), según el [plan de pruebas](plan-de-pruebas.md#3-tipos-de-prueba): unitarias con Jasmine + Karma, funcionales E2E con Playwright y revisión de diseño adaptativo.
 
-**Ejecución:** 30 de noviembre (unitarias y diseño) y 1 de diciembre de 2026 (E2E con Playwright) · rama `feature/frontend-ui` (al día con `main` v0.4.0 y `feature/backend`) · API local (Laravel + MySQL 8) con la base de pruebas.
+**Ejecución:** 30 de noviembre (unitarias y diseño, Félix) y 1 de diciembre de 2026 (E2E de Félix; después, suite unida al combinar `develop` con `feature/backend`, Brisa).
 
 | Tipo | Herramienta | Dónde | Resultado |
 |---|---|---|---|
-| Unitarias | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` | ✅ **66 de 66** aprobadas |
-| Funcionales / E2E | Playwright 1.49.1 (Chrome) | `frontend/e2e/` | ✅ **9 de 9** aprobadas (6 casos de prueba) · ⏳ 1 pendiente (CP-E2E-03) |
+| Unitarias | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` | ✅ **121 de 121** aprobadas (66 de Félix + 55 de Brisa) |
+| Funcionales / E2E | Playwright 1.49.1 (Edge en local, Chromium en el CI) | `frontend/e2e/` | ✅ **18 de 18** aprobadas, con base propia `shuri_e2e` · CP-E2E-03 en una sola prueba sigue pendiente |
 | Diseño adaptativo | Medición de desbordes en 360, 768, 1366 y 1920 px | CP-UI-01 | ✅ con 1 defecto menor (BUG-25) |
 
 ---
@@ -36,18 +36,31 @@ En Windows, si Karma no encuentra Chrome: `$env:CHROME_BIN="C:\Program Files\Goo
 | `administrador/permisos.service.spec.ts` | 5 | Permisos reales de la API (basta uno de los que conceden la pantalla), matriz por rol para sesiones viejas, el administrador nunca pierde "Usuarios y configuración" |
 | `compartido/utilidades.spec.ts` | 19 | Formatos de dinero, fecha y duración; reglas de contraseña; rutas de inicio e iniciales; **totales del POS con IVA y descuentos**; **Excel .xlsx propio** (escribir y volver a leer, ZIP válido, rechaza archivos que no son Excel); **QR propio** (tamaño, patrones de posición, determinismo) |
 | `app.component.spec.ts` | 1 | La aplicación arranca |
-| **Total** | **66** | |
+| **Subtotal (Félix)** | **66** | |
+| `compartido/formato.spec.ts` | 5 | Importes en pesos, fechas, horas, duraciones y saludo (reglas de Figma) |
+| `compartido/fotos-orden/imagen.spec.ts` | 4 | Conversión de la foto reducida al archivo que se sube; nombres `.jpg` |
+| `compartido/fotos-orden/fotos-orden.component.spec.ts` | 6 | Miniaturas, texto de vacío, máximo de fotos, quitar, "Guardando fotos…" y motivo del error, vista grande |
+| `cajera/ordenes/ordenes.api.spec.ts` | 14 | Estado en pantalla según el estado de la API, fotos de recepción vs. evidencias, folios y teléfonos |
+| `jefe/mensajes/mensajes.spec.ts` | 6 | Mensajes del chat (cliente, jefe, foto del avance, avisos) e iniciales del jefe |
+| `api/api.spec.ts` | 13 | Tokens del personal y del portal, mensajes de error de la API e interceptor (token, JSON, contraseña temporal) |
+| `api/carga.spec.ts` | 5 | Bloqueo "Guardando…": las peticiones que guardan bloquean la pantalla y las consultas no (CP-40) |
+| `acceso/auth.spec.ts` | 2 | Turnos asignados y normalización de la respuesta secreta |
+| **Subtotal (Brisa)** | **55** | |
+| **Total** | **121** | |
 
 Las pruebas de servicios usan `HttpTestingController`: no necesitan la API, revisan la petición exacta que sale (URL, cuerpo y encabezados) y simulan la respuesta.
 
 ### 1.3 Resultado y cobertura
 
+Suite unida (1 dic 2026, después de combinar `develop` con `feature/backend`):
+
 ```
-Chrome Headless 158.0.0.0 (Windows 10): Executed 66 of 66 SUCCESS (0.931 secs / 0.651 secs)
-TOTAL: 66 SUCCESS
-Statements : 23.85% ( 886/3714 )   Branches : 8.08% ( 187/2312 )
-Functions  : 10.38% ( 138/1329 )   Lines    : 26.53% ( 757/2853 )
+Edge 158.0.0.0 (Windows 10): Executed 121 of 121 SUCCESS (1.867 secs / 1.293 secs)
+Statements   : 25.52% ( 1015/3976 )   Branches : 12.89% ( 312/2419 )
+Functions    : 11.92% ( 168/1409 )    Lines    : 28.15% ( 863/3065 )
 ```
+
+Corrida de Félix (30 nov, solo sus 66 pruebas): 23.85 % de sentencias y 26.53 % de líneas.
 
 Cobertura de las clases principales (las que cubren el acceso, la seguridad y los cálculos):
 
@@ -71,37 +84,73 @@ La cobertura global es baja porque el frontend tiene 49 pantallas grandes (punto
 
 ## 2. Pruebas funcionales E2E (Playwright)
 
+Las E2E de Félix (PR #42) y las de Brisa (`feature/backend`) se unieron el 1 de diciembre en **una sola suite**: la de Brisa crea su propia base y levanta sola la API y el frontend, y corre en el CI. Los casos de Félix que repetían un flujo quedaron cubiertos por la prueba equivalente, y los que no existían (CP-E2E-02 y CP-SES-06) se pasaron a la suite unida como E2E-14 y E2E-15.
+
 ### 2.1 Archivos
 
-| Archivo | Casos |
+| Archivo | Contenido |
 |---|---|
-| `frontend/playwright.config.ts` | Configuración: `http://localhost:4200`, Chrome instalado (`channel: 'chrome'`), una prueba a la vez, 1 reintento, reporte HTML y captura y traza al fallar |
-| `frontend/e2e/apoyo.ts` | Lee el **código MFA** y la **contraseña temporal** de `backend/storage/logs/laravel.log` (`MAIL_MAILER=log`), espera a que la API esté libre, inicia sesión y abre sesiones por API ("otro equipo") |
-| `frontend/e2e/acceso.spec.ts` | CP-E2E-01 (4 roles), CP-MFA-07, CP-SEG-11 |
-| `frontend/e2e/sesiones-y-recuperacion.spec.ts` | CP-SES-06, CP-REC-07 |
-| `frontend/e2e/punto-de-venta.spec.ts` | CP-E2E-02 |
-| `frontend/e2e/orden-completa.spec.ts` | CP-E2E-03 (`test.fixme`: pasos escritos, pendiente) |
+| `frontend/playwright.config.ts` | Levanta la API de pruebas (PHP con OPcache, puerto 8010, `APP_ENV=e2e`) y Angular (`ng serve --configuration e2e`, puerto 4300). Edge en local y Chromium en el CI, una prueba a la vez, 1 reintento, reporte HTML con captura y traza al fallar. Con `--headed` (modo presentación) espera 0.8 s entre acciones |
+| `frontend/e2e/preparar-backend.mjs` | Escribe `backend/.env.e2e` (`MAIL_MAILER=log`), crea la base `shuri_e2e` y corre `migrate:fresh` con el `E2eSeeder` |
+| `backend/database/seeders/Pruebas/E2eSeeder.php` | Cuentas `e2e.*` por rol (una con MFA, una para recuperar y una para bloquear), dos clientes con su orden y el catálogo de productos |
+| `frontend/e2e/apoyo.ts` | Inicia sesión y lee el **código MFA** y la **contraseña temporal** de `backend/storage/logs/laravel.log` (solo lo escrito después de la acción) |
+| `frontend/e2e/calentar.setup.ts` | Primeras peticiones a la API para que ninguna prueba espere la compilación inicial de Laravel |
+| `frontend/e2e/acceso.spec.ts` | E2E-01 a E2E-04 (CP-E2E-01, CP-MFA-07) |
+| `frontend/e2e/recuperacion.spec.ts` | E2E-05 (CP-REC-07, revisa BUG-24) |
+| `frontend/e2e/rutas-seguras.spec.ts` | E2E-06 a E2E-09 (CP-SEG-11) |
+| `frontend/e2e/taller-y-portal.spec.ts` | E2E-10 a E2E-13 (partes de CP-E2E-03) |
+| `frontend/e2e/venta-y-sesiones.spec.ts` | E2E-14 (CP-E2E-02) y E2E-15 (CP-SES-06) |
 
 ### 2.2 Cómo correrlas
 
-```bash
-cd backend
-php artisan migrate:fresh --seed
-php artisan db:seed --class="Database\Seeders\Pruebas\DemoUsersSeeder"
-php artisan serve --port=8000          # con MAIL_MAILER=log en backend/.env
+Solo hace falta MySQL encendido (las credenciales se toman de `backend/.env`):
 
-cd ../frontend
-npm install                               # incluye @playwright/test (usa el Chrome instalado; no descarga navegadores)
-npm start                                 # en otra terminal
-npm run e2e                               # = npx playwright test
-npx playwright show-report                # reporte HTML
+```bash
+cd frontend
+npm install
+npm run e2e            # prepara shuri_e2e, levanta API y Angular, corre las 18 pruebas
+npm run e2e:ver        # lo mismo con el navegador visible y más lento (para presentar)
+npm run e2e:reporte    # reporte HTML de la última corrida
 ```
 
-CP-REC-07 cambia la contraseña de `laura`: se corre sobre una base recién sembrada.
+No cerrar la terminal mientras corren: si se interrumpe, el reporte solo muestra las que alcanzaron a correr. Las marcadas como **flaky** fallaron el primer intento por lentitud del servidor local y pasaron en el reintento.
 
 ### 2.3 Resultado con Playwright (1 dic 2026)
 
-Base recién sembrada (`migrate:fresh --seed` + `DemoUsersSeeder`), API con `php artisan serve` y frontend con `ng serve`:
+Suite unida, base recién creada por `npm run e2e`, en Edge:
+
+```
+  ok  1 [calentar] › calentar.setup.ts › calentar la API de pruebas
+  ok  2-5 [edge] › acceso.spec.ts › E2E-01 · e2e.admin / e2e.jefe / e2e.tecnico / e2e.cajera entran a su propio inicio
+  ok  6-8 [edge] › acceso.spec.ts › E2E-02, E2E-03 (MFA), E2E-04 (bloqueo)
+  ok  9 [edge] › recuperacion.spec.ts › E2E-05
+  ok 10-13 [edge] › rutas-seguras.spec.ts › E2E-06 a E2E-09
+  ok 14-17 [edge] › taller-y-portal.spec.ts › E2E-10 a E2E-13
+  ok 18-19 [edge] › venta-y-sesiones.spec.ts › E2E-14 y E2E-15
+
+  19 passed (3.0m)      # 18 pruebas + el paso de calentamiento, sin reintentos
+```
+
+| ID | Qué comprueba | Caso | Estado |
+|---|---|---|---|
+| E2E-01 | `e2e.admin`, `e2e.jefe`, `e2e.tecnico` y `e2e.cajera` entran y llegan a su propio inicio | CP-E2E-01 | ✅ |
+| E2E-02 | Con la contraseña equivocada no entra y ve el motivo | CP-03 | ✅ |
+| E2E-03 | Con MFA, un código equivocado no entra y el que llega al correo sí | CP-MFA-07 | ✅ |
+| E2E-04 | Tres intentos equivocados bloquean la cuenta aunque después use la correcta | CP-03 | ✅ |
+| E2E-05 | ¿Olvidaste tu contraseña? → respuesta en mayúsculas → temporal del correo → el enlace ya trae el usuario → crea su contraseña | CP-REC-07 | ✅ (BUG-24 corregido) |
+| E2E-06 a E2E-09 | Sin sesión regresa al acceso; el técnico no abre pantallas del administrador; la cajera no abre las del jefe; la API responde 401 sin token y 403 sin permiso | CP-SEG-11 | ✅ |
+| E2E-10, E2E-11 | El técnico ve su orden asignada; el jefe ve las órdenes en su tablero | CP-E2E-03 (parte) | ✅ |
+| E2E-12 | La cajera recibe un equipo de un cliente existente con anticipo y la orden queda con folio `OS-…` | CP-E2E-03 (parte) | ✅ |
+| E2E-13 | El cliente entra a su portal y solo ve sus equipos | CP-E2E-03 (parte) | ✅ |
+| E2E-14 | Busca `SSD-SATA-480`, cobra exacto, espera `POST /sales`, ve "Venta V-… cobrada" y el stock baja 1 en la API | CP-E2E-02 | ✅ |
+| E2E-15 | Con otra sesión abierta por la API, "Cerrar todas las demás" deja la lista en 0 y el token del otro equipo responde 401 | CP-SES-06 | ✅ |
+| — | Orden de principio a fin en una sola prueba (asignar, diagnosticar, aprobar en el portal) | CP-E2E-03 | ⏳ Pendiente; cubierto por partes arriba, por la prueba de API `full_mvp_flow_from_reception_to_the_customer_portal` y por CPM-01 a CPM-07 |
+
+**Lecciones del servidor local.** `php artisan serve` atiende una petición a la vez y vuelve a compilar Laravel en cada una. La suite usa el servidor de PHP con OPcache y un paso de calentamiento; aun así, en Windows la primera prueba de un archivo a veces necesita el reintento. En el CI (Linux, 4 procesos) no pasa.
+
+### 2.4 Corrida original de Félix (1 dic 2026)
+
+Antes de unir las suites, Félix corrió sus pruebas contra la base de desarrollo (`migrate:fresh --seed` + `DemoUsersSeeder`), con `php artisan serve` y `ng serve`:
 
 ```
 Running 10 tests using 1 worker
@@ -120,30 +169,16 @@ Running 10 tests using 1 worker
   9 passed (8.5m)
 ```
 
-Ninguna prueba necesitó el reintento. Qué verifica cada caso:
+El 30 de noviembre los mismos flujos se ejecutaron a mano en el navegador con el mismo resultado; ahí se encontró BUG-24:
 
-| Caso | Qué comprueba | Estado |
-|---|---|---|
-| **CP-E2E-01** | `admin`, `jefe`, `carlos` y `sofia` entran con contraseña + código del log y llegan a su inicio con su menú | ✅ |
-| **CP-MFA-07** | Un código incorrecto muestra "El código no es correcto…"; el correcto entra | ✅ |
-| **CP-SEG-11** | Como `sofia`, `/jefe/inicio` y `/administrador/usuarios-y-permisos` regresan a `/cajera/inicio`; `GET /api/v1/users` responde 403 con su token y 401 sin token | ✅ |
-| **CP-SES-06** | Con otra sesión abierta por API, "Cerrar todas las demás" en Mi perfil deja la lista en 0 y el token del otro equipo responde 401 | ✅ |
-| **CP-REC-07** | ¿Olvidaste tu contraseña? → `FIRULÁIS` → temporal del log → código → nueva contraseña y pregunta → `/tecnico/inicio`; la contraseña anterior responde 422 | ✅ (con BUG-24) |
-| **CP-E2E-02** | Abre turno si hace falta, agrega `SSD-SATA-480`, cobra exacto, espera la respuesta de `POST /sales`, ve "Venta V-… cobrada" y el stock baja 1 en la API | ✅ |
-| **CP-E2E-03** | Orden de principio a fin con los cuatro roles | ⏳ Pendiente: necesita un cliente con correo sembrado para el portal; lo cubren la prueba de API `full_mvp_flow_from_reception_to_the_customer_portal` y CPM-01 a CPM-06 |
-
-**Antes de esta corrida**, los mismos flujos se ejecutaron a mano en el navegador (30 nov) con el mismo resultado; ahí se encontró BUG-24.
-
-**Lecciones del servidor local.** `php artisan serve` atiende una petición a la vez. Después de cada inicio de sesión la app manda varias peticiones juntas (inicio, notificaciones) y la siguiente prueba quedaba detrás de esa cola. Por eso `apoyo.ts` espera a que la API esté libre antes de empezar y la configuración da 30 s a cada espera; con eso la suite pasa completa. En un servidor con varios procesos (Apache en Render) no hace falta.
-
----|---|---|---|
-| **CP-E2E-01** Cada rol llega a su módulo | `sofia`, `jefe`, `carlos` y el súper usuario (pantallas del administrador) con contraseña + código del log | `/cajera/inicio`, `/jefe/inicio` (menú de 10 destinos), `/tecnico/inicio` (6 destinos), `/administrador/inicio` | ✅ (`admin` queda para la corrida con Playwright) |
+| Caso | Pasos | Resultado obtenido | Estado |
+|---|---|---|---|
+| **CP-E2E-01** Cada rol llega a su módulo | `sofia`, `jefe`, `carlos` y el súper usuario (pantallas del administrador) con contraseña + código del log | `/cajera/inicio`, `/jefe/inicio` (menú de 10 destinos), `/tecnico/inicio` (6 destinos), `/administrador/inicio` | ✅ |
 | **CP-MFA-07** Pantalla del código | `sofia`: código `111111` → código correcto | "El código no es correcto. Te quedan 4 intento(s)." → entra a `/cajera/inicio` | ✅ |
 | **CP-SEG-11** Rutas protegidas por rol | Como `sofia`: escribir `/jefe/inicio` y `/administrador/usuarios-y-permisos` en la barra; `GET /api/v1/users` con y sin su token | Regresa a `/cajera/inicio` las dos veces; API: **403** "No tienes permiso…" con su token y **401** sin token | ✅ |
 | **CP-SES-06** Mis sesiones | Segunda sesión de `sofia` por API ("otro equipo") → Mi perfil › Mis sesiones › **Cerrar** | Lista 2 equipos; "Se cerró la sesión en web."; el token del otro equipo responde **401** `UNAUTHENTICATED` | ✅ |
-| **CP-REC-07** Recuperación desde el navegador | `laura` con pregunta secreta → ¿Olvidaste tu contraseña? → `FIRULÁIS` → temporal del log → código → nueva contraseña y pregunta | "Listo, revisa tu correo" → `/crear-contrasena` → `/tecnico/inicio`; la contraseña anterior responde **422** | ✅ (con BUG-24) |
+| **CP-REC-07** Recuperación desde el navegador | `laura` con pregunta secreta → ¿Olvidaste tu contraseña? → `FIRULÁIS` → temporal del log → código → nueva contraseña y pregunta | "Listo, revisa tu correo" → `/crear-contrasena` → `/tecnico/inicio`; la contraseña anterior responde **422** | ✅ (con BUG-24, ya corregido) |
 | **CP-E2E-02** Venta completa en el POS | `sofia`: abrir turno con el fondo asignado → buscar `SSD-SATA-480` → cobrar $1,000 en efectivo | "Venta V-2026-00001 cobrada · $890.00 · entrega $110.00 de cambio"; en la BD: venta `paid` por $890.00, 1 pago y stock de 6 → **5** | ✅ |
-| **CP-E2E-03** Orden de principio a fin | — | Pendiente: necesita un cliente con correo sembrado para el portal; lo cubren la prueba de API `full_mvp_flow_from_reception_to_the_customer_portal` y CPM-01 a CPM-06 | ⏳ |
 
 ---
 
@@ -167,7 +202,7 @@ Ninguna prueba necesitó el reintento. Qué verifica cada caso:
 
 | ID | Módulo | Descripción | Severidad | Estado |
 |---|---|---|---|---|
-| BUG-24 | Recuperación (A.4) | El enlace **"Entrar con mi contraseña temporal"** abre `/iniciar-sesion?usuario=` vacío: no llena el usuario | 🟢 Baja | ⏳ Abierto |
+| BUG-24 | Recuperación (A.4) | El enlace **"Entrar con mi contraseña temporal"** abre `/iniciar-sesion?usuario=` vacío: no llena el usuario | 🟢 Baja | ✅ Resuelto (1 dic, lo revisa E2E-05) |
 | BUG-25 | Punto de venta (C2) | A 360 px la barra de búsqueda sale 16 px del área de contenido (desplazamiento horizontal de 11 px) | 🟢 Baja | ⏳ Abierto |
 
 El detalle está en el [registro de defectos](registro-de-defectos.md).

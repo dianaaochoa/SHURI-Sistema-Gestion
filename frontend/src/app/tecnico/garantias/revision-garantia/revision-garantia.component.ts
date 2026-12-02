@@ -52,6 +52,8 @@ export class RevisionGarantiaComponent {
 
   protected readonly estado = computed(() => {
     switch (this.etapa()) {
+      case 'por-recibir':
+        return { texto: 'Falta que llegue el equipo', tono: 'neutro' };
       case 'en-revision':
         return { texto: 'Por revisar', tono: 'advertencia' };
       case 'por-dictaminar':

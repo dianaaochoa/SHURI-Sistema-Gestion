@@ -7,7 +7,11 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "e2e": "playwright test"
+    "test:cobertura": "ng test --watch=false --browsers=ChromeHeadless --code-coverage",
+    "e2e:preparar": "node e2e/preparar-backend.mjs",
+    "e2e": "node e2e/preparar-backend.mjs && playwright test",
+    "e2e:ver": "node e2e/preparar-backend.mjs && playwright test --headed --project=edge",
+    "e2e:reporte": "playwright show-report"
   },
   "private": true,
   "dependencies": {
@@ -27,8 +31,9 @@
     "@angular-devkit/build-angular": "^17.3.17",
     "@angular/cli": "^17.3.17",
     "@angular/compiler-cli": "^17.3.0",
-    "@playwright/test": "^1.49.1",
+    "@playwright/test": "1.49.1",
     "@types/jasmine": "~5.1.0",
+    "@types/node": "20.17.10",
     "jasmine-core": "~5.1.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",

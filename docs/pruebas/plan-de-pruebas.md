@@ -46,12 +46,12 @@
 | Tipo | Qué verifica | Herramienta | Dónde está | Cantidad | Responsable |
 |---|---|---|---|---:|---|
 | **Unitarias (backend)** | Reglas aisladas sin BD, como la máquina de estados de la orden (`OrderStatusFlow`) | PHPUnit | `backend/tests/Unit/` | 6 | Brisa |
-| **Integración API ↔ BD** | Cada endpoint contra una base MySQL real (`shuri_test`): validaciones, transacciones, triggers, vistas, permisos y respuestas JSON | PHPUnit + `RefreshDatabase` | `backend/tests/Feature/` | 307 | Brisa |
+| **Integración API ↔ BD** | Cada endpoint contra una base MySQL real (`shuri_test`): validaciones, transacciones, triggers, vistas, permisos y respuestas JSON | PHPUnit + `RefreshDatabase` | `backend/tests/Feature/` | 323 | Brisa |
 | **Funcionales de flujo completo** | Recorridos de varios pasos y roles en una sola prueba, como `full_mvp_flow_from_reception_to_the_customer_portal` | PHPUnit | `backend/tests/Feature/Portal/` | Incluidas | Brisa |
 | **Seguridad** | Autenticación, autorización por rol, MFA, tokens, sesiones, fuerza bruta, inyección, XSS, CSRF y cabeceras HTTP | PHPUnit + revisión guiada por OWASP | `tests/Feature/Auth`, `tests/Feature/Security` · [pruebas-de-seguridad.md](pruebas-de-seguridad.md) | Incluidas | Brisa (Diana revisa) |
-| **Unitarias (frontend)** | Servicios, guards, interceptor y componentes de Angular | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` | 66 | Félix |
+| **Unitarias (frontend)** | Servicios, guards, interceptores (token y bloqueo "Guardando…"), conversión de órdenes de la API, chat, fotos y componentes de Angular | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` ([detalle](pruebas-frontend.md#1-pruebas-unitarias-jasmine--karma)) | 121 | Félix y Brisa |
 | **Compilación del frontend** | Tipos de TypeScript y plantillas estrictas (`strictTemplates`) de las 49 pantallas | `ng build --configuration production` | — | En cada CI | Automático |
-| **Funcionales / E2E** | Flujos completos desde el navegador: frontend + API + BD | Playwright | `frontend/e2e/` | 10 (9 ✅ + 1 pendiente) | Félix |
+| **Funcionales / E2E** | Flujos completos desde el navegador contra la API y una base propia (`shuri_e2e`): acceso por rol, MFA, bloqueo, recuperación, rutas seguras, taller, recepción con folio, portal del cliente, venta en el POS y "Mis sesiones" | Playwright (Edge en local, Chromium en el CI) | `frontend/e2e/` ([detalle](pruebas-frontend.md#2-pruebas-funcionales-e2e-playwright)) | 18 | Félix y Brisa |
 | **Manuales de integración** | Cada pantalla contra la API real con cada rol | Navegador + API local | [casos-de-prueba.md §4](casos-de-prueba.md#4-pruebas-manuales-de-integración-frontend--backend) | 6 (CPM) | Brisa |
 | **Regresión** | Que lo que ya funcionaba siga funcionando | Toda la suite | GitHub Actions | En cada PR | Automático |
 | **Usabilidad y diseño** | Fidelidad con Figma y diseño adaptativo | Revisión manual en 360, 768, 1366 y 1920 px | Casos `CP-UI-xx` | — | Félix (Diana valida) |
@@ -64,10 +64,10 @@
 |---|---|
 | **PHPUnit 10** (Laravel) | Pruebas unitarias y de integración del backend. `RefreshDatabase` crea la base desde las migraciones en cada prueba |
 | **MySQL 8** (`shuri_test`) | Base de datos de pruebas, separada de la de desarrollo, con los mismos triggers, vistas y procedimientos que en producción |
-| **Laravel Pint** | Formato del código PHP |
+| **Laravel Pint** | Formato del código PHP; el CI falla si algún archivo no cumple (`pint --test`) |
 | **Jasmine + Karma** | Pruebas unitarias de Angular en Chrome headless, con reporte de cobertura (`--code-coverage`) |
 | **Angular CLI** | `ng build` con `strictTemplates`: un error de tipos en cualquier pantalla rompe la compilación |
-| **Playwright** | Pruebas E2E en el navegador (planeado) |
+| **Playwright** | Pruebas E2E en un navegador real (`npm run e2e`). Crea la base `shuri_e2e` con el `E2eSeeder`, levanta la API (puerto 8010, con OPcache) y Angular (puerto 4300), lee el código MFA y la contraseña temporal del log de correo y guarda capturas y *traces* de cualquier falla |
 | **GitHub Actions** | Corre todo lo anterior en cada push y Pull Request ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)) |
 
 ### 4.2 Ambientes
@@ -88,7 +88,7 @@
 | Correo | `MAIL_MAILER=array` (no se envía nada) | Igual |
 | Cola | `QUEUE_CONNECTION=sync` | Igual |
 
-Los valores de prueba están en [`backend/phpunit.xml`](../../backend/phpunit.xml). **Datos de prueba:** `php artisan migrate:fresh --seed` crea catálogos, configuración y un usuario por rol (`admin`, `jefe`, `carlos`, `laura`, `sofia`; contraseña `password`).
+Los valores de prueba están en [`backend/phpunit.xml`](../../backend/phpunit.xml). **Datos de prueba:** `php artisan migrate:fresh --seed` crea los catálogos, la configuración, el súper usuario y el catálogo de productos. Los usuarios de demostración (`admin`, `jefe`, `carlos`, `laura`, `sofia`; contraseña `password`) se crean aparte con `php artisan db:seed --class="Database\Seeders\Pruebas\DemoUsersSeeder"`. Las E2E usan su propia base (`shuri_e2e`) con las cuentas `e2e.*` del `E2eSeeder`, así nunca tocan la base de desarrollo.
 
 ## 5. Criterios de entrada y salida
 
@@ -162,7 +162,18 @@ php artisan test --coverage           # con cobertura (requiere PCOV o Xdebug)
 cd frontend
 npx ng build
 npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
+
+# End-to-end (necesita MySQL encendido; crea y llena la base shuri_e2e)
+npm run e2e                           # rápido, sin ver el navegador
+npm run e2e:ver                       # modo presentación: navegador visible y pausa de 0.8 s entre acciones
+npm run e2e:reporte                   # abre el reporte de la última corrida
+
+# Formato del backend
+cd ../backend
+vendor/bin/pint --test
 ```
+
+> No cerrar la terminal ni presionar Ctrl+C mientras corren las E2E: el reporte solo muestra las que alcanzaron a correr y `test-results/.last-run.json` queda como `"interrupted"`. Las pruebas marcadas como **flaky** fallaron el primer intento por lentitud del servidor local y pasaron en el reintento.
 
 | Evidencia | Dónde |
 |---|---|
@@ -170,16 +181,17 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 | Reporte de cobertura del frontend | Artefacto de cada ejecución del CI |
 | Resultados por fecha | [Portada de pruebas](README.md#resultados) |
 
-## 10. Estado actual (29 nov 2026)
+## 10. Estado actual (1 dic 2026)
 
 | Tipo | Estado | Resultado |
 |---|---|---|
-| Backend: unitarias + integración (API + BD) | ✅ Implementadas | **313 pruebas aprobadas, 1,775 verificaciones** |
+| Backend: unitarias + integración (API + BD) | ✅ Implementadas | **329 pruebas aprobadas, 1,869 verificaciones** |
+| Formato del código PHP | ✅ En el CI | `pint --test` sin problemas (BUG-22 cerrado) |
 | Seguridad | ✅ Implementadas | Controles documentados en [pruebas-de-seguridad.md](pruebas-de-seguridad.md), con su prueba automática o revisión de código |
-| Integración continua | ✅ Implementada | GitHub Actions: backend con MySQL, compilación y pruebas del frontend |
-| Manuales de integración por rol | ✅ Ejecutadas | CPM-01 a CPM-06 |
-| Frontend unitarias | 🟡 Básicas | 1 archivo de pruebas; faltan servicios, guards e interceptor |
-| E2E | ⏳ Pendiente | Herramienta definida: Playwright |
+| Integración continua | ✅ Implementada | GitHub Actions: backend (Pint + PHPUnit con MySQL), frontend (build + Karma) y E2E (Playwright) |
+| Manuales de integración por rol | ✅ Ejecutadas | CPM-01 a CPM-06 en local y CPM-07 en producción |
+| Frontend unitarias | ✅ Implementadas | **121 de 121** · cobertura global 28.2 % de líneas (70–100 % en acceso, token, errores, interceptores, permisos, QR, Excel y conversión de órdenes) |
+| E2E | ✅ Implementadas | **18 de 18** con base propia `shuri_e2e`; CP-E2E-03 en una sola prueba sigue pendiente (cubierto por partes) |
 | Cobertura del backend | ⏳ Pendiente | Requiere PCOV o Xdebug |
 
 ## 11. Calendario
@@ -191,14 +203,15 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 | Pruebas de seguridad documentadas (OWASP) | Brisa | 24 nov ✅ |
 | Pruebas unitarias del frontend | Félix | 2 dic ✅ (30 nov, 66 pruebas) |
 | Pruebas E2E con Playwright | Félix | 4 dic ✅ (1 dic, 9 de 9; CP-E2E-03 pendiente) |
-| Despliegue en producción con HTTPS | Brisa | 3 dic |
+| Despliegue en producción con HTTPS | Brisa | 3 dic ✅ (1 dic: Vercel + Render + Aiven + Brevo) |
+| E2E con base propia en el CI, Pint en el CI | Brisa | 1 dic ✅ |
 | Ejecución completa, reporte de cobertura y liberación `v1.0.0` | Todo el equipo | 5 dic |
 
 ## 12. Riesgos de las pruebas
 
 | Riesgo | Mitigación |
 |---|---|
-| Las pruebas E2E dependen de un ambiente con frontend, API y BD | Ejecutarlas contra el ambiente local o de staging con los usuarios del seeder |
+| Las pruebas E2E dependen de un ambiente con frontend, API y BD | `npm run e2e` crea su propia base (`shuri_e2e`) y levanta la API y el frontend; en el CI corren con MySQL en contenedor |
 | Sin servidor de correo, no se puede probar el MFA de punta a punta | En pruebas se lee el código del registro (`MAIL_MAILER=log`); en producción se usa Brevo |
 | Diferencias entre MySQL local y el de producción | Las pruebas automáticas corren contra MySQL 8, igual que producción |
 | El plan gratuito de Render apaga la API sin uso | Despertar la API antes de las pruebas E2E sobre staging |

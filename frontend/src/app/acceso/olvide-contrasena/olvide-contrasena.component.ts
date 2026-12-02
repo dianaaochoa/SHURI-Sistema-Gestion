@@ -78,6 +78,8 @@ export class OlvideContrasenaComponent {
     this.auth.responderPregunta(this.recuperacionId, this.respuesta.value).subscribe((r) => {
       this.enviando.set(false);
       if (r.ok) {
+        // Lo que escribió en el paso 1 (usuario o correo): el inicio de sesión acepta ambos (BUG-24)
+        this.usuarioRecuperado.set(this.formulario.getRawValue().usuario.trim());
         this.correoEnviado.set(r.correo);
       } else {
         // Respuesta incorrecta (a la 3.ª se anula la recuperación) o recuperación vencida

@@ -1,4 +1,4 @@
-# 🐞 Registro de defectos · SHURI
+﻿# 🐞 Registro de defectos · SHURI
 
 Registro de los errores encontrados durante el desarrollo, la integración y las pruebas, con su severidad, cómo reproducirlos, su causa, su resolución y la prueba que evita que regresen. El proceso está en el [plan de pruebas §8](plan-de-pruebas.md#8-gestión-de-defectos).
 
@@ -12,17 +12,18 @@ Cada defecto nuevo se registra como **Issue** con la plantilla **🐞 Bug** y la
 
 | Severidad | Total | Resueltos | Abiertos |
 |---|---:|---:|---:|
-| 🔴 Crítica | 0 | 0 | 0 |
-| 🟠 Alta | 8 | 8 | 0 |
-| 🟡 Media | 9 | 9 | 0 |
-| 🟢 Baja | 8 | 4 | 4 |
-| **Total** | **25** | **21** | **4** |
+| 🔴 Crítica | 2 | 2 | 0 |
+| 🟠 Alta | 11 | 11 | 0 |
+| 🟡 Media | 15 | 15 | 0 |
+| 🟢 Baja | 10 | 8 | 2 |
+| **Total** | **38** | **36** | **2** |
 
 | Grupo | Defectos | Registró |
 |---|---|---|
 | Repositorio, base de datos e integración de ramas | BUG-01 a BUG-09 | Diana (revisión de PR y ramas), Brisa y Félix |
 | Integración del frontend con la API (Sprint 4) | BUG-10 a BUG-23 | Brisa |
 | Pruebas del frontend: E2E y diseño adaptativo | BUG-24 y BUG-25 | Félix |
+| Pruebas en producción y despliegue | BUG-26 a BUG-38 | Brisa |
 
 ---
 
@@ -171,7 +172,7 @@ Cada defecto nuevo se registra como **Issue** con la plantilla **🐞 Bug** y la
 | BUG-19 | Ventas y utilidad (AD2) | Se sumaba un **descuento simulado de 1.7 %** a los descuentos reales. | 🟢 Baja | 1. Abrir Ventas y utilidad con la API. 2. El total de descuentos no coincide con las ventas. | Cálculo de prueba para los días del historial simulado. | Con la API solo cuentan los descuentos reales. | Revisión manual (CPM-05) | ✅ |
 | BUG-20 | Mensajes (J11) | Al abrir una conversación desde un enlace (`?folio=`) **no se cargaban sus mensajes**. | 🟢 Baja | 1. Desde Inicio del jefe, pulsar "Responder" en un mensaje. 2. La conversación se abre vacía. | La conversación se abría antes de que llegara la bandeja de la API. | Al llegar la bandeja se cargan los mensajes de la conversación abierta. | Revisión manual (CPM-03) | ✅ |
 | BUG-21 | Configuración del proyecto | VS Code marcaba **2 errores en `tsconfig.json`** (`rootDir` y `moduleResolution=node10`). | 🟢 Baja | 1. Abrir `frontend/tsconfig.json` en VS Code. | El editor usa TypeScript 6, que pide `rootDir` explícito y declara obsoleto `moduleResolution: node`. | `rootDir: ./src` y `moduleResolution: bundler` (compatibles con TypeScript 5.4 del proyecto). | `ng build` en el CI | ✅ |
-| BUG-22 | Calidad de código | **Laravel Pint marca 55 archivos** existentes (modelos, migraciones y configuración) con detalles de formato. | 🟢 Baja | 1. `vendor/bin/pint --test`. | Archivos generados antes de usar Pint en el flujo de trabajo. | Pendiente: aplicar `vendor/bin/pint` en un commit de solo formato y después agregar `pint --test` al CI. | — | ⏳ |
+| BUG-22 | Calidad de código | **Laravel Pint marcaba 57 archivos** (modelos, migraciones, configuración y pruebas) con detalles de formato. | 🟢 Baja | 1. `vendor/bin/pint --test`. | Archivos generados antes de usar Pint en el flujo de trabajo. | Se aplicó `vendor/bin/pint` en un commit de solo formato (sin cambios de comportamiento: las 329 pruebas siguen pasando) y se agregó `pint --test` al CI para que no regrese. | CI: paso "Formato del código (Laravel Pint)" | ✅ |
 | BUG-23 | Rendimiento del frontend | El **paquete inicial pesa 598 kB**, sobre el presupuesto recomendado de 500 kB. *(29 nov: bajó a 510.7 kB con la limpieza de Félix, BUG-08.)* | 🟢 Baja | 1. `ng build`: aviso de presupuesto. | Servicios que se cargan al entrar (configuración, notificaciones). | Pendiente: cargar bajo demanda los servicios que solo usa un rol. No bloquea la compilación (el límite de error es 1 MB). | `ng build` en el CI | ⏳ |
 
 ## 3. Pruebas del frontend (E2E y diseño adaptativo)
@@ -180,8 +181,30 @@ Encontrados por Félix al ejecutar los casos E2E y CP-UI-01 ([pruebas-frontend.m
 
 | ID | Módulo | Descripción | Severidad | Pasos para reproducir | Causa | Resolución | Prueba que lo cubre | Estado |
 |---|---|---|---|---|---|---|---|---|
-| BUG-24 | Recuperación (A.4) | El enlace **"Entrar con mi contraseña temporal"** abre `/iniciar-sesion?usuario=` vacío: no llena el usuario, como antes de conectar la API. | 🟢 Baja | 1. ¿Olvidaste tu contraseña? con `laura`. 2. Contestar la pregunta. 3. Pulsar "Entrar con mi contraseña temporal": el campo Usuario queda vacío. | Con la API, la pantalla ya no guarda el usuario recuperado y el enlace toma un valor vacío. | Pendiente: guardar el usuario escrito en el paso 1 y usarlo en el enlace. | CP-REC-07 (`e2e/sesiones-y-recuperacion.spec.ts`) | ⏳ |
+| BUG-24 | Recuperación (A.4) | El enlace **"Entrar con mi contraseña temporal"** abre `/iniciar-sesion?usuario=` vacío: no llena el usuario, como antes de conectar la API. | 🟢 Baja | 1. ¿Olvidaste tu contraseña? con `laura`. 2. Contestar la pregunta. 3. Pulsar "Entrar con mi contraseña temporal": el campo Usuario queda vacío. | Con la API, la pantalla ya no guarda el usuario recuperado y el enlace toma un valor vacío. | Al responder bien la pregunta se guarda lo que escribió en el paso 1 (usuario o correo) y el enlace lo lleva a iniciar sesión. | E2E-05 (`e2e/recuperacion.spec.ts`): revisa que el campo Usuario ya venga lleno | ✅ |
 | BUG-25 | Punto de venta (C2) | A **360 px** la barra de búsqueda sale 16 px del área de contenido y la página se puede desplazar 11 px a los lados. | 🟢 Baja | 1. Entrar como cajera. 2. Abrir Punto de venta con el ancho en 360 px. 3. Medir `scrollWidth` del contenido (`.sistema__contenido`). | `header.barra` y `div.buscador` tienen un ancho mínimo mayor que el espacio disponible en celular. | Pendiente: permitir que el buscador se encoja (`min-width: 0`) en pantallas angostas. | CP-UI-01 | ⏳ |
+
+---
+
+## 4. Pruebas en producción y despliegue
+
+Defectos encontrados al recorrer el flujo completo en producción (Vercel + Render + Aiven + Brevo) con la [guía de prueba manual](guia-de-prueba-manual.md).
+
+| ID | Módulo | Descripción | Severidad | Pasos para reproducir | Causa | Resolución | Prueba que lo cubre | Estado |
+|---|---|---|---|---|---|---|---|---|
+| BUG-26 | Órdenes (C5, C4, T3) | Las **fotos de recepción y del técnico no las veía nadie más**: el técnico veía "no agregó fotos" aunque la cajera sí las subió. | 🟠 Alta | 1. La cajera registra una orden con 2 fotos. 2. El técnico abre la orden en su banco: sin fotos. 3. En la base, `order_files` está vacía. | Las fotos solo se guardaban en la memoria del navegador de quien las tomaba; no existía ruta en la API. | `POST /service-orders/{folio}/photos` y `DELETE /order-photos/{id}`: la imagen se guarda en la base (el disco de Render se borra) y se ve con un enlace firmado que vence. El técnico solo sube a sus órdenes. | `OrderPhotoTest` (5 pruebas) | ✅ |
+| BUG-27 | Chat del portal (P5) | El chat del cliente decía que el jefe de técnicos era **"Jorge López"** (dato de prueba) en lugar del jefe dado de alta. | 🟢 Baja | 1. Dar de alta a "Pao" como jefe. 2. El cliente abre el chat: dice "Jorge López". | El nombre estaba fijo en el frontend (`NEGOCIO.encargado`). | La API manda el nombre del jefe dado de alta junto con la disponibilidad del chat. | `ChatTest::the_portal_shows_the_name_of_the_registered_head_technician` | ✅ |
+| BUG-28 | Configuración (AD9.2) | **"Agregar caja" no guardaba** la caja: desaparecía al recargar, sin error. | 🟡 Media | 1. Configuración → Cajas → Agregar caja → Guardar. 2. Recargar: la caja no está. | La API solo tenía ruta para editar cajas; el frontend no enviaba las cajas nuevas. | `POST /cash-registers`, desactivar en lugar de borrar y bloqueo si la caja tiene turno abierto. | `ConfigurationTest::admin_adds_a_cash_register_and_cashiers_can_open_it` y 3 más | ✅ |
+| BUG-29 | Caja (C1.3) | Al abrir turno se **preseleccionaba el turno por la hora**, no el asignado a la cajera, y el turno **Completo** se mostraba como "Matutino". | 🟡 Media | 1. Asignar a una cajera el turno Matutino. 2. Abrir turno después de las 14:00: sale Vespertino. | La sesión no traía el turno asignado y el frontend no conocía `full_day`. | La sesión incluye `shift`; se preseleccionan el turno y la caja asignados y se agregó "Completo". | `ConfigurationTest::the_session_brings_the_assigned_shift_and_register_and_a_full_day_shift_opens` | ✅ |
+| BUG-30 | Cotización (J3, J4) | Al cotizar, el jefe veía **recuadros vacíos** en lugar de las fotos del diagnóstico (también en re-cotización, sin reparación y garantías). | 🟡 Media | 1. El técnico sube una foto de diagnóstico. 2. El jefe abre Por cotizar → la orden: 3 recuadros con un ícono. | Los recuadros eran de relleno del prototipo y nunca se conectaron a la orden. | Se usa el componente de fotos con las fotos reales de la etapa que corresponde. | Revisión manual (guía de prueba, paso 5) | ✅ |
+| BUG-31 | Órdenes (todas las pantallas) | Lo que agregaba otra persona (fotos, notas, estados) **no aparecía hasta recargar** la página. | 🟡 Media | 1. La cajera agrega fotos. 2. El técnico, con su pantalla abierta, no las ve. | Las órdenes se cargaban una sola vez al iniciar sesión. | Las órdenes se actualizan cada minuto y al volver a la pestaña; si una foto no se guarda, se muestra el motivo. | Revisión manual (guía de prueba) | ✅ |
+| BUG-32 | Correo (producción) | En Render **no salía ningún correo**: sin código MFA nadie podía entrar. | 🔴 Crítica | 1. Desplegar con `MAIL_MAILER=smtp`. 2. Iniciar sesión: el código nunca llega. | El plan gratuito de Render bloquea los puertos SMTP (25, 465 y 587). | Transporte `brevo` por la API HTTP de Brevo (puerto 443). | `BrevoTransportTest` (2 pruebas) | ✅ |
+| BUG-33 | Correo (producción) | "**No pudimos enviar el código a tu correo**" al iniciar sesión en producción. | 🔴 Crítica | 1. Iniciar sesión en producción. 2. `sent_emails.error`: *unrecognised IP address*. | Brevo solo acepta envíos desde IP autorizadas y la de Render no estaba. | Se autorizaron las IP de salida de Render en Brevo. El motivo quedó registrado en `sent_emails`, lo que permitió diagnosticarlo. | Revisión en producción (README §20.5) | ✅ |
+| BUG-34 | Seeders | `php artisan db:seed` **fallaba al correrlo por segunda vez** (llave duplicada en `roles`). | 🟡 Media | 1. `migrate:fresh --seed`. 2. `db:seed` otra vez: *Duplicate entry '1' for key 'roles.PRIMARY'*. | `CatalogSeeder` inserta catálogos con ids fijos. | `DatabaseSeeder` omite los catálogos si ya existen; los seeders nuevos solo agregan lo que falta. | Revisión manual (`db:seed` dos veces) | ✅ |
+| BUG-35 | Chat del portal (P5) | El botón de cámara del cliente **solo mandaba el texto "Foto adjunta: nombre.jpg"**, sin la foto. | 🟢 Baja | 1. En el chat del portal, elegir una foto. 2. El jefe recibe solo el texto. | Botón del prototipo sin conexión con la API. | Por regla del negocio, solo el jefe manda fotos: se quitó el botón del cliente y la API no tiene ruta para que el cliente suba fotos. | `ChatTest::the_customer_cannot_send_photos_to_the_head` | ✅ |
+| BUG-36 | Inventario (C7.3) | La entrada de mercancía mostraba **3 proveedores de prueba** y al guardar decía "**no está dado de alta como proveedor**". | 🟡 Media | 1. Base sin proveedores. 2. Inventario → Entrada: aparecen 3 proveedores. 3. Registrar: error. | La lista solo se reemplazaba por los proveedores reales si la API traía al menos uno; con la base vacía quedaban los nombres fijos del prototipo. | La lista siempre sale de la API (aunque venga vacía); si no hay proveedores, la pantalla avisa que se dan de alta en *Proveedores → Nuevo proveedor* y no deja guardar. | Revisión manual (CPM-07) | ✅ |
+| BUG-37 | Garantías (P3, C4.5, T4, J4) | Con una garantía pedida desde el portal, al técnico le salía "**Esta garantía no está en revisión**" al enviar su reporte, y el jefe la veía como si el equipo ya estuviera en el taller. | 🟠 Alta | 1. El cliente pide la garantía en el portal. 2. El técnico abre Garantías y envía su reporte: error. | La garantía queda "solicitada" hasta que la caja recibe el equipo, pero la caja no tenía el botón para hacerlo (solo aparecía en órdenes entregadas) y la API rechazaba registrar otra ("ya tiene una garantía en proceso"). | La caja ve "Recibir equipo en garantía" y la API **recibe la misma solicitud**, que pasa a revisión con el técnico de la orden. El técnico la ve como "Falta que llegue el equipo" y el jefe como "Falta recibir el equipo en caja". | `WarrantyTest::a_portal_request_is_received_at_the_counter_and_then_the_technician_can_report` | ✅ |
+| BUG-38 | Todas las pantallas que guardan | Al **pulsar varias veces** "Registrar" (ej. pedidos de refacciones) se creaban **registros repetidos**. | 🟠 Alta | 1. Pulsar "Registrar" 3 veces seguidas con la red lenta. 2. Aparecen 3 pedidos iguales. | Los botones no se bloqueaban mientras la petición iba al servidor. | Interceptor global: mientras una petición que guarda (POST, PUT, PATCH, DELETE) está en camino, una capa bloquea clics, Enter y barra espaciadora y muestra "Guardando…". Las consultas y lo que se manda en segundo plano no bloquean. | `api/carga.spec.ts` (5 pruebas unitarias) | ✅ |
 
 ---
 

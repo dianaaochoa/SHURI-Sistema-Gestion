@@ -38,7 +38,13 @@
     <aside class="lado">
       <h3 class="titulo-banco"><span class="icono" style="--icono: url(assets/menu/clip-list.svg)"></span>Reporte para el jefe de técnicos</h3>
 
-      @if (enviado()) {
+      @if (etapa() === 'por-recibir') {
+        <!-- El cliente la pidió en el portal: hasta que la caja recibe el equipo no hay nada que revisar -->
+        <p class="aviso aviso--info">
+          <span class="icono" style="--icono: url(assets/menu/shield.svg); color: var(--color-primario)"></span>
+          El cliente pidió esta garantía desde su portal y el equipo todavía no llega a la sucursal. Podrás revisarlo y enviar tu reporte en cuanto la caja lo reciba.
+        </p>
+      } @else if (enviado()) {
         @for (d of reporteEnviado(); track d[0]) {
           <p class="dato dato--alto"><span>{{ d[0] }}</span><strong>{{ d[1] }}</strong></p>
         }

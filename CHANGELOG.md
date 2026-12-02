@@ -6,9 +6,35 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
-### Pendiente para la siguiente versión
-- Monitoreo con endpoint de salud y registro de la dirección definitiva del frontend.
-- Corregir los defectos abiertos BUG-22 (formato con Pint) y BUG-23 (tamaño del paquete inicial).
+Despliegue en producción, pruebas end-to-end en el CI y correcciones encontradas al probar en producción. Se publicará como **v1.0.0**.
+
+### Agregado
+- **Despliegue en producción** (Brisa): frontend en Vercel (https://shuri-six.vercel.app), API en Render con Docker, MySQL en Aiven con SSL y correo por la API HTTP de Brevo; todo con HTTPS. Monitoreo y logging documentados (README §20 y §21).
+- **Bloqueo "Guardando…"**: mientras se guarda algo en el servidor la pantalla no acepta otro clic ni Enter, para no registrar dos veces.
+- **Garantías pedidas en el portal**: la caja recibe el equipo desde el detalle de la orden ("Recibir equipo en garantía") y pasa a revisión con el técnico.
+- **Pruebas E2E con base propia** (`shuri_e2e` con el `E2eSeeder`): 18 pruebas que levantan solas la API y el frontend. Se unieron con las de Félix (CP-E2E-02 venta en el POS y CP-SES-06 "Mis sesiones" quedaron como E2E-14 y E2E-15). Modo presentación con `npm run e2e:ver`.
+- **Pruebas unitarias del frontend** de fotos, conversión de órdenes, chat, formatos y bloqueo al guardar, junto a las de Félix.
+- **CI**: revisión de formato con Laravel Pint y trabajo de pruebas end-to-end con Playwright en GitHub Actions.
+- Guía de prueba manual del flujo completo en local y en producción (`docs/pruebas/guia-de-prueba-manual.md`).
+
+### Cambiado
+- Formato de todo el código PHP con Laravel Pint (57 archivos, sin cambios de comportamiento).
+- El proceso de liberación describe el despliegue real (Render, Vercel y Aiven), la prueba de humo y la reversión en cada servicio.
+
+### Corregido
+- BUG-22: Laravel Pint marcaba 57 archivos con problemas de formato.
+- BUG-24: el enlace "Entrar con mi contraseña temporal" no llenaba el usuario.
+- BUG-28, BUG-29 y BUG-31 a BUG-35 (BUG-26, BUG-27 y BUG-30 ya salieron en la v0.5.0): "Agregar caja" no guardaba, el turno asignado no se preseleccionaba, las órdenes no se actualizaban hasta recargar, correo bloqueado en Render, código MFA rechazado por Brevo, `db:seed` fallaba la segunda vez y la cámara del chat del portal mandaba solo el nombre del archivo.
+- BUG-36: la entrada de mercancía mostraba proveedores de prueba y fallaba con "no está dado de alta".
+- BUG-37: una garantía pedida en el portal quedaba atorada ("Esta garantía no está en revisión").
+- BUG-38: pulsar varias veces "Registrar" creaba registros repetidos.
+
+### Seguridad
+- `TRUSTED_PROXIES` para que Laravel reconozca HTTPS detrás del proxy de Render (envía HSTS).
+- Contraseñas y llaves solo en variables de entorno; `.env`, `.env.aiven` y certificados fuera del repositorio.
+
+### Pendiente
+- BUG-23 (tamaño del paquete inicial) y BUG-25 (punto de venta a 360 px), los dos de severidad baja.
 
 ## [0.5.0] - 2026-12-01
 

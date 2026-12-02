@@ -59,7 +59,7 @@ class AccessControlTest extends TestCase
 
         RoleSubstitution::create([
             'user_id' => $technician->id,
-            'role_id' => 2, 
+            'role_id' => 2,
             'reason' => 'Vacaciones del jefe',
             'starts_at' => now()->subHour(),
             'ends_at' => now()->addDay(),
