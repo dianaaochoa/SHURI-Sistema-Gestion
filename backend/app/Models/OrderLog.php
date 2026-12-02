@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class OrderLog extends Model
 {
     protected $table = 'order_logs';
+
     const UPDATED_AT = null;
 
     protected $fillable = [

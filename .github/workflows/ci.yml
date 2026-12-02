@@ -1,8 +1,9 @@
 # Integración continua de SHURI.
 # En cada Pull Request y push a develop, main o feature/*:
-#  - Backend: instala dependencias, crea la BD de pruebas en MySQL 8 y corre `php artisan test`.
+#  - Backend: instala dependencias, revisa el formato (Pint), crea la BD de pruebas en MySQL 8 y corre `php artisan test`.
 #  - Frontend: instala dependencias, compila (`ng build`) y corre las pruebas unitarias (Karma + Chrome headless).
-# Un PR no se combina si alguno de los dos trabajos falla (Definition of Done, README §7.4).
+#  - E2E: levanta la API y el frontend de pruebas y recorre los flujos principales en Chromium (Playwright).
+# Un PR no se combina si alguno de los trabajos falla (Definition of Done, README §7.4).
 name: CI
 
 on:
@@ -58,6 +59,9 @@ jobs:
       - name: Instalar dependencias
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Formato del código (Laravel Pint)
+        run: vendor/bin/pint --test
+
       - name: Preparar .env de pruebas
         run: |
           cp .env.example .env
@@ -104,4 +108,77 @@ jobs:
         with:
           name: cobertura-frontend
           path: frontend/coverage
+          if-no-files-found: ignore
+
+  e2e:
+    name: End-to-end · Playwright
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    timeout-minutes: 30
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: shuri_e2e
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      # Datos de conexión que usa frontend/e2e/preparar-backend.mjs para escribir backend/.env.e2e
+      E2E_DB_HOST: 127.0.0.1
+      E2E_DB_PORT: '3306'
+      E2E_DB_DATABASE: shuri_e2e
+      E2E_DB_USERNAME: root
+      E2E_DB_PASSWORD: root
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl, zip, dom, opcache
+          coverage: none
+
+      - name: Caché de Composer
+        uses: actions/cache@v4
+        with:
+          path: backend/vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+
+      - name: Dependencias del backend
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Instalar Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Dependencias del frontend y navegador Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Pruebas end-to-end (prepara la BD shuri_e2e, levanta la API :8010 y Angular :4300)
+        working-directory: frontend
+        run: npm run e2e
+
+      - name: Guardar reporte de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-e2e
+          path: frontend/playwright-report
           if-no-files-found: ignore

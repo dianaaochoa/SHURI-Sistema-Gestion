@@ -47,9 +47,14 @@ Se copia en la descripción del PR `develop` → `main`:
 ## Checklist de liberación vX.Y.Z
 ### Antes de combinar
 - [ ] Todos los PR del sprint están combinados en `develop`.
-- [ ] GitHub Actions en verde: pruebas del backend y compilación del frontend.
+- [ ] GitHub Actions en verde: backend (Pint + PHPUnit), frontend (build + Karma) y E2E (Playwright).
 - [ ] `php artisan test` → 100 % aprobadas.
+- [ ] `vendor/bin/pint --test` sin archivos con problemas de formato.
 - [ ] `ng build` sin errores.
+- [ ] `npm run e2e` → 100 % aprobadas.
+- [ ] Se recorrió la [guía de prueba manual](../pruebas/guia-de-prueba-manual.md) (al menos el caso principal).
+- [ ] Las migraciones nuevas son compatibles hacia atrás (solo agregan tablas o columnas); si alguna borra o renombra, hay respaldo previo.
+- [ ] Si hay variables de entorno nuevas, ya están en Render y documentadas en el README §20.2.
 - [ ] `php artisan migrate:fresh --seed` corre desde cero sin errores.
 - [ ] Casos de prueba críticos y altos en ✅ (docs/pruebas/casos-de-prueba.md).
 - [ ] Sin defectos abiertos de severidad crítica o alta.
@@ -77,35 +82,39 @@ Se copia en la descripción del PR `develop` → `main`:
 
 ## 5. Estrategia de despliegue
 
-| Componente | Plataforma propuesta | Qué se despliega |
-|---|---|---|
-| Frontend (Angular) | Vercel o Netlify (HTTPS automático) | `ng build` de `main` |
-| Backend (Laravel API) | Railway o Render (HTTPS automático) | Rama `main`, carpeta `backend/` |
-| Base de datos | MySQL 8 administrado de la misma plataforma | — |
+| Componente | Plataforma | Dirección | Cómo se publica |
+|---|---|---|---|
+| Frontend (Angular) | **Vercel** (HTTPS automático) | https://shuri-six.vercel.app | `cd frontend` → `npx vercel --prod` |
+| Backend (Laravel API) | **Render**, imagen Docker (HTTPS automático) | https://shuri-api.onrender.com/api/v1 | Render → **shuri-api → Manual Deploy → Deploy latest commit** |
+| Base de datos | **Aiven** MySQL 8 con SSL | — | Las migraciones pendientes corren solas al arrancar la API |
+| Correo | **Brevo** (API HTTP) | — | `MAIL_MAILER=brevo`; el plan gratuito de Render bloquea los puertos SMTP |
 
-**Pasos del despliegue del backend** (detallados en [`backend/README.md`](../../backend/README.md)):
+El repositorio está en la cuenta de la líder, así que Render y Vercel **no reciben el aviso automático** de cada push: cada liberación se publica a mano con estos pasos.
 
-```bash
-composer install --no-dev --optimize-autoloader
-php artisan migrate --force           # aplica solo las migraciones nuevas
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
+**Pasos del despliegue:**
 
-**Variables de entorno:** se configuran en el panel de la plataforma (`APP_KEY`, `DB_*`, `MAIL_*`, `FRONTEND_URL`, `APP_ENV=production`, `APP_DEBUG=false`). **Nunca** se suben al repositorio.
+1. **Backend primero**, para que la API nueva exista cuando el frontend la use. En Render → **Manual Deploy → Deploy latest commit** (o *Deploy a specific commit* con el commit del tag). Al arrancar, [`docker/start.sh`](../../backend/docker/start.sh) guarda la configuración en caché y corre `php artisan migrate --force` en Aiven. Esperar a que diga **Live** y revisar **Logs**.
+2. **Frontend después:**
+   ```bash
+   cd frontend
+   npx vercel --prod
+   ```
+   Recargar con Ctrl + F5 para ver la versión nueva.
 
-**Estrategia:** despliegue directo desde `main` (cada liberación etiquetada) con **migraciones hacia adelante**. Primero se despliega el backend y después el frontend, para que la API nueva esté disponible cuando el frontend la use.
+**Variables de entorno:** se configuran en el panel de Render (`APP_KEY`, `DB_*`, `DB_SSL_CA_CERT`, `BREVO_API_KEY`, `MAIL_FROM_ADDRESS`, `FRONTEND_URL`, `APP_ENV=production`, `APP_DEBUG=false`), detalladas en el README §20.2. **Nunca** se suben al repositorio.
+
+**Estrategia:** despliegue manual desde `main` (cada liberación etiquetada) con **migraciones hacia adelante y compatibles hacia atrás** (agregan, no borran): una API anterior sigue funcionando con la base nueva. Ventana fuera del horario del taller o avisando al personal, porque el plan gratuito de Render reinicia el servicio.
 
 ## 6. Prueba de humo (después de cada despliegue)
 
 | # | Verificación | Resultado esperado |
 |---|---|---|
-| 1 | Abrir la URL del frontend | Carga el login con candado de HTTPS |
-| 2 | `GET /api/v1/portal/info` | 200 con la información del negocio |
-| 3 | Iniciar sesión como administrador (con MFA) | Entra a su inicio |
-| 4 | Abrir un módulo de cada rol | Sin errores en la consola del navegador |
-| 5 | Revisar el log de errores del backend | Sin errores nuevos |
+| 1 | Abrir https://shuri-six.vercel.app | Carga el login con candado de HTTPS |
+| 2 | `GET https://shuri-api.onrender.com/api/v1/security-questions` | 200 con las preguntas de seguridad (la primera petición tarda ~1 min si Render estaba dormido) |
+| 3 | Iniciar sesión con el súper usuario | Llega el código MFA por correo (Brevo) y entra a su inicio |
+| 4 | Abrir un módulo de cada rol y el portal `/portal` | Sin errores en la consola del navegador |
+| 5 | Recargar una ruta interna (`/cajera/punto-de-venta`) | No da 404 |
+| 6 | Render → **Logs** | Sin errores 500 nuevos |
 
 Si alguna falla, se aplica el **plan de reversión**.
 
@@ -113,14 +122,18 @@ Si alguna falla, se aplica el **plan de reversión**.
 
 | Situación | Acción |
 |---|---|
-| **El frontend nuevo falla** | En Vercel o Netlify, *Deployments* → elegir el despliegue anterior → **Promote / Rollback**. Tarda segundos y no afecta la base de datos. |
-| **El backend nuevo falla sin cambios en la BD** | Volver a desplegar la etiqueta anterior (`vX.Y.Z-1`) desde la plataforma, o hacer `git revert` del merge en `main` y redesplegar. |
-| **El backend falla con migraciones nuevas** | 1. `php artisan migrate:rollback --step=N` (las N migraciones de la versión). 2. Desplegar la etiqueta anterior. 3. Si hubo pérdida de datos, restaurar el **respaldo tomado antes de liberar** (checklist). |
+| **El frontend nuevo falla** | Vercel → *Deployments* → despliegue anterior → **Promote to Production**, o `npx vercel ls` y `npx vercel rollback <url-anterior>`. Tarda segundos y no afecta la base de datos. |
+| **El backend nuevo falla sin cambios en la BD** | Render → **shuri-api → Deploys** → en el último que funcionaba, **Rollback** (vuelve a esa imagen sin reconstruir), o `git revert` del merge en `main` y Manual Deploy. |
+| **El backend falla con migraciones nuevas** | 1. `php artisan migrate:rollback --step=N --env=aiven` desde una computadora del equipo (las N migraciones de la versión). 2. Rollback en Render. 3. Si hubo pérdida de datos, restaurar el **respaldo tomado antes de liberar**: `mysql --ssl-ca=ca.pem -h <DB_HOST> -P <DB_PORT> -u avnadmin -p defaultdb < respaldo-vX.Y.Z.sql`. |
 | **Error crítico que no se puede revertir rápido** | Activar el modo mantenimiento (`php artisan down`), crear `hotfix/descripcion` desde `main`, corregir, y liberar una versión de parche (`vX.Y.Z+1`). |
 
 **Reglas para que la reversión sea posible:**
 - Cada migración tiene su método `down()`.
-- Se toma un respaldo de la base de datos de producción **antes** de cada liberación.
+- Se toma un respaldo de la base de datos de producción **antes** de cada liberación:
+  ```bash
+  mysqldump --ssl-ca=ca.pem -h <DB_HOST> -P <DB_PORT> -u avnadmin -p defaultdb > respaldo-vX.Y.Z.sql
+  ```
+- Después de una reversión, el defecto se registra en el [registro de defectos](../pruebas/registro-de-defectos.md), se corrige en `hotfix/*` con una prueba automática y se libera un parche.
 - Las etiquetas nunca se borran ni se mueven: siempre se puede regresar a cualquier versión.
 
 ## 8. Versiones publicadas

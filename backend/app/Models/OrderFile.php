@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class OrderFile extends Model
 {
     protected $table = 'order_files';
+
     const UPDATED_AT = null;
 
     /** Columnas para listar fotos sin traer la imagen. */

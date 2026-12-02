@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class OrderTimeLog extends Model
 {
     protected $table = 'order_time_logs';
+
     public $timestamps = false;
 
     protected $fillable = [

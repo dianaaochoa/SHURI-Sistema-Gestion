@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class PurchaseOrderItem extends Model
 {
     protected $table = 'purchase_order_items';
+
     public $timestamps = false;
 
     protected $fillable = [

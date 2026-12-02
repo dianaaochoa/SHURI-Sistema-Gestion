@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class QuoteItem extends Model
 {
     protected $table = 'quote_items';
+
     public $timestamps = false;
 
     protected $fillable = [

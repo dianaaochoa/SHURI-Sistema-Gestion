@@ -48,7 +48,7 @@ export class EntradaComponent implements OnInit {
 
   // ---------- Datos de la entrada ----------
   protected readonly pedido = signal<string | null>(null);
-  protected readonly proveedor = signal(PROVEEDORES[0]);
+  protected readonly proveedor = signal(PROVEEDORES[0] ?? '');
   protected readonly documento = signal('');
   protected readonly fecha = signal(hoy());
   protected readonly renglones = signal<Renglon[]>([]);
@@ -184,6 +184,8 @@ export class EntradaComponent implements OnInit {
 
   protected readonly errores = computed(() => {
     const e: Record<string, string> = {};
+    // Con la API solo se puede recibir de un proveedor dado de alta (Administrador → Proveedores)
+    if (!this.proveedor() || !this.proveedores.includes(this.proveedor())) e['proveedor'] = 'Elige un proveedor dado de alta';
     if (!this.documento().trim()) e['documento'] = 'Escribe el folio de la factura o remisión';
     else {
       const repetida = this.inventario.entradas().find((x) => x.proveedor === this.proveedor() && x.documento.toUpperCase() === this.documento().trim().toUpperCase());

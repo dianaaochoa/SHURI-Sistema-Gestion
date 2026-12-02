@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SentEmail extends Model
 {
     protected $table = 'sent_emails';
+
     const UPDATED_AT = null;
 
     protected $fillable = [

@@ -1,10 +1,14 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, map, switchMap, timer } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { AuthService, Rol } from '../acceso/auth.service';
+import { SIN_BLOQUEO } from '../api/carga';
+
+/** Marcar como leída se hace solo, al abrir: no bloquea la pantalla con "Guardando…". */
+const EN_SEGUNDO_PLANO = { context: new HttpContext().set(SIN_BLOQUEO, true) };
 
 export type TonoNotificacion = 'exito' | 'advertencia' | 'info' | 'peligro' | 'neutro';
 
@@ -154,11 +158,11 @@ export class NotificacionesService {
     const n = this.lista().find((x) => x.id === id);
     if (!n || n.leida) return;
     this.lista.update((lista) => lista.map((x) => (x.id === id ? { ...x, leida: true } : x)));
-    if (this.conApi) this.http.post(`${this.api}/notifications/${id}/read`, {}).subscribe({ error: () => undefined });
+    if (this.conApi) this.http.post(`${this.api}/notifications/${id}/read`, {}, EN_SEGUNDO_PLANO).subscribe({ error: () => undefined });
   }
 
   marcarTodoLeido(): void {
     this.lista.update((lista) => lista.map((n) => ({ ...n, leida: true })));
-    if (this.conApi) this.http.post(`${this.api}/notifications/read-all`, {}).subscribe({ error: () => undefined });
+    if (this.conApi) this.http.post(`${this.api}/notifications/read-all`, {}, EN_SEGUNDO_PLANO).subscribe({ error: () => undefined });
   }
 }

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SupplierPayment extends Model
 {
     protected $table = 'supplier_payments';
+
     const UPDATED_AT = null;
 
     protected $fillable = [

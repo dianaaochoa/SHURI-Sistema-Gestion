@@ -84,7 +84,7 @@ class OrderFileController extends Controller
                 'service_order_id' => $order->id,
                 'user_id' => $user->id,
                 'type' => 'intake',
-                'description' => ($count === 1 ? "1 foto {$what}" : "{$count} fotos {$what}")." agregada".($count === 1 ? '' : 's')." por {$user->name}",
+                'description' => ($count === 1 ? "1 foto {$what}" : "{$count} fotos {$what}").' agregada'.($count === 1 ? '' : 's')." por {$user->name}",
                 'visible_to_customer' => false,
             ]);
 
