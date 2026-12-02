@@ -22,6 +22,10 @@ Sistema completo, desplegado y probado con el flujo real de una reparación.
 - **Fotos del avance por el chat**: el jefe de técnicos le manda fotos al cliente; el cliente no puede mandar fotos.
 - Ícono de SHURI en la pestaña del navegador.
 - Guía de prueba manual con el flujo completo de una reparación ([`docs/pruebas/guia-de-prueba-manual.md`](docs/pruebas/guia-de-prueba-manual.md)) y manual de usuario ([`docs/manual-de-usuario.md`](docs/manual-de-usuario.md)).
+- **Bloqueo "Guardando…"**: mientras se guarda algo en el servidor, la pantalla no acepta otro clic ni Enter; evita registrar dos veces.
+- **Garantías pedidas en el portal**: la caja recibe el equipo desde el detalle de la orden ("Recibir equipo en garantía") y pasa a revisión con el técnico.
+- **Pruebas**: 56 unitarias del frontend (Karma) y 16 end-to-end en navegador real (Playwright, `npm run e2e`), con base propia `shuri_e2e`.
+- **CI**: revisión de formato con Laravel Pint y trabajo de pruebas end-to-end en GitHub Actions.
 
 ### Corregido
 - Las fotos se quedaban en el navegador de quien las tomaba y nadie más las veía (BUG-15).
@@ -30,6 +34,12 @@ Sistema completo, desplegado y probado con el flujo real de una reparación.
 - El turno de la cajera se preseleccionaba solo por la hora y el turno "Completo" se mostraba como "Matutino" (BUG-18).
 - Al cotizar, el jefe veía recuadros vacíos en lugar de las fotos del técnico (BUG-19).
 - Las órdenes no se actualizaban hasta recargar la página; ahora se actualizan cada minuto y al volver a la pestaña.
+- La entrada de mercancía mostraba proveedores de prueba y fallaba con "no está dado de alta" (BUG-25).
+- Una garantía pedida en el portal quedaba atorada: la caja no podía recibir el equipo y el técnico no podía enviar su reporte (BUG-26).
+- Pulsar varias veces "Registrar" creaba registros repetidos (BUG-27).
+
+### Cambiado
+- Formato de todo el código PHP con Laravel Pint (57 archivos, sin cambios de comportamiento; BUG-13).
 
 ### Seguridad
 - `TRUSTED_PROXIES` para que Laravel reconozca HTTPS detrás del proxy de Render (envía HSTS).

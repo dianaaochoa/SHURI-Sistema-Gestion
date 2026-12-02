@@ -986,7 +986,7 @@ La estrategia completa está en [`docs/pruebas/`](docs/pruebas/):
 | Documento | Contenido |
 |---|---|
 | [Plan de pruebas](docs/pruebas/README.md) | Objetivos, alcance, tipos de prueba, herramientas, entorno, criterios de aceptación y responsables. |
-| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 33 casos con ID, precondiciones, pasos, resultado esperado y obtenido, más la trazabilidad de las 328 pruebas automatizadas a los requisitos. |
+| [Casos de prueba](docs/pruebas/casos-de-prueba.md) | 40 casos con ID, precondiciones, pasos, resultado esperado y obtenido, más la trazabilidad de las 329 pruebas automatizadas a los requisitos. |
 | [Pruebas de seguridad](docs/pruebas/pruebas-de-seguridad.md) | 29 controles organizados según OWASP: autenticación, MFA, sesiones, autorización, inyección, XSS, CSRF, datos sensibles y auditoría. |
 | [Registro de defectos](docs/pruebas/registro-de-defectos.md) | Defectos encontrados con severidad, pasos para reproducir, causa, resolución y estado. |
 | [Guía de prueba manual](docs/pruebas/guia-de-prueba-manual.md) | Recorrido completo de una reparación (recepción → diagnóstico → presupuesto → reparación → entrega) en local y en producción. |
@@ -996,14 +996,14 @@ La estrategia completa está en [`docs/pruebas/`](docs/pruebas/):
 | Tipo | Herramienta | Cantidad | Resultado |
 |---|---|---:|---|
 | Unitarias del backend | PHPUnit | 6 | ✅ |
-| Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 322 | ✅ |
+| Integración API ↔ base de datos (MySQL real) | PHPUnit + `RefreshDatabase` | 323 | ✅ |
 | Seguridad (incluidas en las anteriores) | PHPUnit | 81+ | ✅ |
 | Unitarias del frontend (formatos, órdenes, chat, tokens, interceptores, bloqueo al guardar, fotos) | Jasmine + Karma | 56 | ✅ |
 | End-to-end en navegador real (acceso, MFA, bloqueo, recuperación, rutas seguras, recepción, portal) | Playwright | 16 | ✅ |
-| **Total** | | **401** | **✅ 0 fallas** |
+| **Total** | | **402** | **✅ 0 fallas** |
 
 ```bash
-cd backend && php artisan test                                          # 328 pruebas
+cd backend && php artisan test                                          # 329 pruebas
 cd frontend && npm run test:cobertura                                    # Karma + reporte de cobertura en coverage/
 cd frontend && npm run e2e                                               # Playwright: base shuri_e2e, API :8010 y Angular :4300
 ```
@@ -1014,8 +1014,9 @@ El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en **Gi
 
 | Trabajo | Pasos |
 |---|---|
-| **Backend · Laravel** | Levanta MySQL 8 en un contenedor → instala PHP 8.3 y las dependencias de Composer → prepara el `.env` de pruebas → `php artisan test`. |
+| **Backend · Laravel** | Levanta MySQL 8 en un contenedor → instala PHP 8.3 y las dependencias de Composer → **revisa el formato con Laravel Pint** (`pint --test`) → prepara el `.env` de pruebas → `php artisan test` (329 pruebas). |
 | **Frontend · Angular** | Instala Node 20 y las dependencias (`npm ci`) → `ng build --configuration production` → pruebas unitarias en Chrome headless con reporte de cobertura (se guarda como artefacto de la ejecución). |
+| **End-to-end · Playwright** | Corre después de los dos anteriores: levanta MySQL con la base `shuri_e2e`, prepara la API de pruebas (puerto 8010) y Angular (puerto 4300) y recorre en Chromium los 16 flujos de [`frontend/e2e/`](frontend/e2e/) (acceso, MFA, bloqueo, recuperación, rutas seguras, taller y portal). El reporte con capturas y *traces* de cualquier falla se guarda como artefacto `reporte-e2e`. |
 
 Un Pull Request **no se combina si el CI falla** (Definition of Done, [§7.4](#74-definition-of-done)). Cada ejecución queda en la pestaña [Actions](https://github.com/dianaaochoa/SHURI-Sistema-Gestion/actions) con su registro completo.
 

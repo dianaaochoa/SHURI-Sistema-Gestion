@@ -1,6 +1,6 @@
 # 📋 Casos de prueba · SHURI
 
-Casos de prueba de los flujos principales. Cada caso indica la **prueba automatizada** que lo verifica en cada ejecución del CI; el resultado obtenido corresponde a la ejecución del **1 de diciembre de 2026** (328 pruebas aprobadas, 1,858 verificaciones).
+Casos de prueba de los flujos principales. Cada caso indica la **prueba automatizada** que lo verifica en cada ejecución del CI; el resultado obtenido corresponde a la ejecución del **1 de diciembre de 2026** (329 pruebas aprobadas, 1,869 verificaciones).
 
 **Estados:** ✅ Aprobado · ❌ Fallido · ⏸️ Bloqueado · ⬜ Pendiente
 
@@ -72,6 +72,8 @@ Ruta de las pruebas: `backend/tests/Feature/<Carpeta>/<Archivo>.php`, método `t
 | CP-36 | Alta y desactivación de cajas | Administrador; cajera con turno abierto en Caja 01 | 1. Agregar Caja 02. 2. Desactivar Caja 01. 3. Cajera abre turno en una caja desactivada. | Caja 02 creada y disponible; Caja 01 no se desactiva con turno abierto; una caja desactivada no se puede abrir. | Igual al esperado | ✅ | `Admin/ConfigurationTest::admin_adds_a_cash_register_and_cashiers_can_open_it` y 3 más |
 | CP-37 | El jefe manda una foto del avance y el cliente no puede mandar fotos | Conversación de un equipo | 1. Jefe envía foto con pie. 2. Cliente lee el chat. 3. Cliente intenta subir una foto. | El cliente ve la foto; el intento del cliente responde `404`/`403` y no se guarda nada. | Igual al esperado | ✅ | `Chat/ChatTest::the_head_sends_a_progress_photo_and_the_customer_sees_it`, `the_customer_cannot_send_photos_to_the_head` |
 | CP-38 | Correo por la API de Brevo | `MAIL_MAILER=brevo` | 1. Enviar un correo con adjunto. 2. Simular una llave rechazada. | Se llama a `api.brevo.com` con la llave, remitente, destinatario y adjunto; si Brevo rechaza, se registra el error. | Igual al esperado | ✅ | `Mail/BrevoTransportTest` (2 pruebas) |
+| CP-39 | Garantía pedida en el portal y recibida en caja | Orden entregada con garantía vigente | 1. El cliente pide la garantía en el portal. 2. El técnico intenta enviar su reporte. 3. La cajera recibe el equipo desde la orden. 4. El técnico envía su reporte. | 2: `422` "El equipo todavía no llega a la sucursal…". 3: se recibe la misma garantía (no se crea otra) y pasa a revisión. 4: pasa a "por dictaminar". | Igual al esperado | ✅ | `Workshop/WarrantyTest::a_portal_request_is_received_at_the_counter_and_then_the_technician_can_report` |
+| CP-40 | No se registra dos veces al pulsar varias veces | Cualquier pantalla que guarda | 1. Pulsar "Registrar". 2. Mientras responde el servidor, volver a pulsar o presionar Enter. | Aparece "Guardando…" y el segundo clic o Enter no hace nada; al responder (bien o con error) la pantalla se desbloquea. Las consultas no bloquean. | Igual al esperado | ✅ | `api/carga.spec.ts` (5 pruebas unitarias) |
 
 ---
 
@@ -97,7 +99,7 @@ Ruta de las pruebas: `backend/tests/Feature/<Carpeta>/<Archivo>.php`, método `t
 | `Workshop/WorkbenchTest` | 17 | RF-05 |
 | `Workshop/QuoteTest` | 20 | RF-07, RF-10 |
 | `Workshop/PartsTest` | 11 | RF-05, RF-15 |
-| `Workshop/WarrantyTest` | 11 | RF-11 |
+| `Workshop/WarrantyTest` | 12 | RF-11 |
 | `Workshop/StorageTest` | 8 | RF-09 |
 | `Workshop/CustomerDirectoryTest` | 3 | RF-03 |
 | `Workshop/OrderPhotoTest` | 5 | RF-03, RF-05 (fotos de recepción y evidencias) |
@@ -115,7 +117,41 @@ Ruta de las pruebas: `backend/tests/Feature/<Carpeta>/<Archivo>.php`, método `t
 | `ExampleTest` | 1 | Arranque de la aplicación |
 | `Unit/OrderStatusFlowTest` | 5 | Diagrama de estados (README §14.4) |
 | `Unit/ExampleTest` | 1 | — |
-| **Total** | **328** | |
+| **Total** | **329** | |
+
+### 2.1 Pruebas del frontend
+
+**Unitarias** (Jasmine + Karma, `npm run test:cobertura`) · 56 pruebas · 1 dic 2026: ✅ 56 de 56
+
+| Archivo | Pruebas | Qué verifica |
+|---|---:|---|
+| `compartido/formato.spec.ts` | 5 | Importes en pesos, fechas, horas, duraciones y saludo (reglas de Figma) |
+| `compartido/fotos-orden/imagen.spec.ts` | 4 | Conversión de la foto reducida al archivo que se sube; nombres `.jpg` |
+| `compartido/fotos-orden/fotos-orden.component.spec.ts` | 6 | Miniaturas, texto de vacío, máximo de fotos, quitar, "Guardando fotos…" y motivo del error, vista grande |
+| `cajera/ordenes/ordenes.api.spec.ts` | 14 | Estado en pantalla según el estado de la API, fotos de recepción vs. evidencias, folios y teléfonos |
+| `jefe/mensajes/mensajes.spec.ts` | 6 | Mensajes del chat (cliente, jefe, foto del avance, avisos) e iniciales del jefe |
+| `api/api.spec.ts` | 13 | Tokens del personal y del portal, mensajes de error de la API e interceptor (token, JSON, contraseña temporal) |
+| `api/carga.spec.ts` | 5 | Bloqueo "Guardando…" (CP-40) |
+| `acceso/auth.spec.ts` | 2 | Turnos asignados y normalización de la respuesta secreta |
+| `app.component.spec.ts` | 1 | Arranque de la aplicación |
+
+**End-to-end** (Playwright en navegador real, `npm run e2e`, base `shuri_e2e`) · 16 pruebas · 1 dic 2026: ✅ 16 de 16
+
+| ID | Archivo | Flujo | Casos que cubre |
+|---|---|---|---|
+| E2E-01 | `e2e/acceso.spec.ts` | Cada rol (admin, jefe, técnico, cajera) entra a su propio inicio | CP-01, CP-08 |
+| E2E-02 | `e2e/acceso.spec.ts` | Contraseña equivocada: no entra y ve el motivo | CP-03 |
+| E2E-03 | `e2e/acceso.spec.ts` | MFA: pide el código, rechaza uno equivocado y entra con el del correo | CP-01, CP-02 |
+| E2E-04 | `e2e/acceso.spec.ts` | Tres intentos equivocados bloquean la cuenta | CP-03 |
+| E2E-05 | `e2e/recuperacion.spec.ts` | Pregunta secreta → contraseña temporal por correo → crear una nueva (con la política de contraseñas) | CP-04, CP-05, CP-06 |
+| E2E-06 | `e2e/rutas-seguras.spec.ts` | Sin sesión, las pantallas internas regresan al acceso (personal y portal) | CP-08 |
+| E2E-07, E2E-08 | `e2e/rutas-seguras.spec.ts` | El técnico no abre pantallas del administrador; la cajera no abre las del jefe | CP-09 |
+| E2E-09 | `e2e/rutas-seguras.spec.ts` | La API responde 401 sin token o con token inventado, y 403 sin permiso | CP-08 |
+| E2E-10, E2E-11 | `e2e/taller-y-portal.spec.ts` | El técnico ve su orden asignada; el jefe ve las órdenes del taller | CP-12 |
+| E2E-12 | `e2e/taller-y-portal.spec.ts` | La cajera abre turno, recibe un equipo de un cliente existente con anticipo y la orden queda con folio | CP-10 |
+| E2E-13 | `e2e/taller-y-portal.spec.ts` | El cliente entra a su portal y solo ve sus equipos | CP-28 |
+
+Antes de las pruebas, `e2e/calentar.setup.ts` hace las primeras peticiones a la API para que ninguna prueba espere la compilación inicial de Laravel.
 
 ---
 

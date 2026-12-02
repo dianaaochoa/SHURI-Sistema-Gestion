@@ -45,10 +45,11 @@ Plan de pruebas del sistema SHURI (Laravel 10 + Angular 17 + MySQL 8). Define qu
 | Tipo | Qué verifica | Herramienta | Dónde está | Cantidad |
 |---|---|---|---|---|
 | **Unitarias (backend)** | Reglas aisladas sin BD: la máquina de estados de la orden (`OrderStatusFlow`). | PHPUnit | `backend/tests/Unit/` | 6 |
-| **Integración API ↔ BD** | Cada endpoint contra una base MySQL real (`shuri_test`): validaciones, transacciones, triggers, vistas, permisos y respuestas JSON. | PHPUnit + `RefreshDatabase` | `backend/tests/Feature/` | 307 |
+| **Integración API ↔ BD** | Cada endpoint contra una base MySQL real (`shuri_test`): validaciones, transacciones, triggers, vistas, permisos y respuestas JSON. | PHPUnit + `RefreshDatabase` | `backend/tests/Feature/` | 323 |
 | **Funcionales de flujo completo** | Recorridos de varios pasos y varios roles en una sola prueba (por ejemplo `full_mvp_flow_from_reception_to_the_customer_portal`). | PHPUnit | `backend/tests/Feature/Portal/PortalTest.php` y otros | Incluidas arriba |
 | **Seguridad** | Autenticación, autorización por rol, MFA, tokens, sesiones, fuerza bruta, cabeceras HTTP. | PHPUnit | `tests/Feature/Auth`, `tests/Feature/Security` | 81 (ver [pruebas-de-seguridad.md](pruebas-de-seguridad.md)) |
-| **Unitarias (frontend)** | Creación del componente raíz y compilación de todas las pantallas. | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` | 1 |
+| **Unitarias (frontend)** | Formatos, conversión de órdenes de la API, chat, tokens, interceptores (token y bloqueo "Guardando…") y el componente de fotos. | Jasmine + Karma (Chrome headless) | `frontend/src/**/*.spec.ts` ([detalle](casos-de-prueba.md#21-pruebas-del-frontend)) | 56 |
+| **End-to-end (E2E)** | Flujos completos en un navegador real contra la API y una base propia (`shuri_e2e`): acceso por rol, MFA con el código del correo, bloqueo, recuperación de contraseña, rutas seguras (pantallas y API), órdenes del taller, recepción de un equipo y portal del cliente. | Playwright (Edge en local, Chromium en el CI) | `frontend/e2e/` ([detalle](casos-de-prueba.md#21-pruebas-del-frontend)) | 16 |
 | **Compilación del frontend** | Tipos de TypeScript y plantillas estrictas (`strictTemplates`) de las 49 pantallas. | `ng build --configuration production` | — | En cada CI |
 | **Manuales de integración frontend ↔ backend** | Cada pantalla contra la API real con cada rol (checklist de integración). | Navegador + API local | [casos-de-prueba.md §3](casos-de-prueba.md#3-pruebas-manuales-de-integración-frontend--backend) | 94 puntos |
 
@@ -58,8 +59,9 @@ Plan de pruebas del sistema SHURI (Laravel 10 + Angular 17 + MySQL 8). Define qu
 |---|---|
 | **PHPUnit 10** (Laravel) | Pruebas unitarias y de integración del backend. `RefreshDatabase` crea la base desde las migraciones en cada prueba. |
 | **MySQL 8** (`shuri_test`) | Base de datos de pruebas, separada de la de desarrollo. Se usan los mismos triggers, vistas y procedimientos que en producción. |
-| **Laravel Pint** | Formato del código PHP de los archivos modificados. |
-| **Jasmine + Karma** | Pruebas unitarias de Angular en Chrome headless, con reporte de cobertura (`--code-coverage`). |
+| **Laravel Pint** | Formato de todo el código PHP; el CI falla si algún archivo no cumple (`pint --test`). |
+| **Jasmine + Karma** | Pruebas unitarias de Angular en Chrome headless, con reporte de cobertura (`npm run test:cobertura`, reporte en `frontend/coverage/`). |
+| **Playwright** | Pruebas end-to-end en navegador real (`npm run e2e`). Prepara la base `shuri_e2e` con el `E2eSeeder`, levanta la API (puerto 8010, con OPcache) y Angular (puerto 4300), y guarda capturas y *traces* de cualquier falla (`npm run e2e:reporte`). |
 | **Angular CLI** | `ng build` con `strictTemplates`: un error de tipos en cualquier pantalla rompe la compilación. |
 | **GitHub Actions** | Corre todo lo anterior en cada push y Pull Request ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)). |
 
@@ -126,10 +128,11 @@ npx ng test --watch=false --browsers=ChromeHeadless --code-coverage
 | 24 nov 2026 | `php artisan test` (local, MySQL 8) | ✅ **313 pruebas pasan · 1,775 aserciones** |
 | 24 nov 2026 | `ng test --watch=false --browsers=ChromeHeadless` | ✅ 1 de 1 |
 | 24 nov 2026 | `ng build` | ✅ Compila (aviso de tamaño del paquete inicial: 598 kB de 500 kB recomendados) |
-| 1 dic 2026 | `php artisan test` (local, MySQL 8) | ✅ **328 pruebas pasan · 1,858 aserciones** |
+| 1 dic 2026 | `php artisan test` (local, MySQL 8) | ✅ **329 pruebas pasan · 1,869 aserciones** (después del formato con Pint) |
 | 1 dic 2026 | `ng build --configuration production` | ✅ Compila |
 | 1 dic 2026 | `npm run test:cobertura` (Karma, Edge headless) | ✅ **56 de 56** (incluye el bloqueo "Guardando…" que evita registrar dos veces) · cobertura global 14.5 % de sentencias (los módulos probados: formatos, conversión de órdenes, chat, tokens, interceptor y fotos) |
 | 1 dic 2026 | `npm run e2e` (Playwright, Edge) | ✅ **16 de 16** en 6 min: acceso por rol, contraseña equivocada, MFA con código del correo, bloqueo a los 3 intentos, recuperación con pregunta secreta, rutas seguras (frontend y API), órdenes del técnico y del jefe, recepción de un equipo con anticipo y portal del cliente |
-| 1 dic 2026 | Guía de prueba manual en producción (CPM-07) | ✅ Flujo completo; 10 defectos encontrados y corregidos (BUG-15 a BUG-24) |
+| 1 dic 2026 | Guía de prueba manual en producción (CPM-07) | ✅ Flujo completo; 13 defectos encontrados y corregidos (BUG-15 a BUG-27) |
+| 1 dic 2026 | `vendor/bin/pint --test` | ✅ Sin archivos con problemas de formato (BUG-13 cerrado) |
 
 Cada ejecución del CI queda en la pestaña **Actions** del repositorio con su registro completo.
