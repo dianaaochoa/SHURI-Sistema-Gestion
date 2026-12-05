@@ -31,4 +31,19 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // IA de Google (Gemini) para el diagnóstico asistido y el borrador de cotización.
+    // Sin GEMINI_API_KEY las funciones de IA quedan desactivadas y el resto del sistema sigue igual.
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-4-hydrogen'),
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        // Segundos máximos por intento
+        'timeout' => (int) env('GEMINI_TIMEOUT', 30),
+        // Reintentos ante saturación del servicio (429/5xx) o fallas de conexión
+        'retries' => (int) env('GEMINI_RETRIES', 2),
+        'retry_sleep_ms' => (int) env('GEMINI_RETRY_SLEEP_MS', 1000),
+        // Razonamiento del modelo: "low" responde más rápido y gasta menos tokens
+        'thinking_level' => env('GEMINI_THINKING_LEVEL', 'low'),
+    ],
+
 ];

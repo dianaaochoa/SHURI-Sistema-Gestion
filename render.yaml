@@ -66,3 +66,8 @@ services:
         sync: false
       - key: MAIL_FROM_NAME
         value: SHURI Reparaciones y Ventas
+      # IA de Gemini para el diagnóstico asistido y el borrador de cotización
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-4-hydrogen
