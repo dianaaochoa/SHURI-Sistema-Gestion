@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\Portal\PortalWarrantyController;
 use App\Http\Controllers\Api\Pos\SaleController;
 use App\Http\Controllers\Api\Pos\SaleReturnController;
 use App\Http\Controllers\Api\Purchasing\PurchasingController;
+use App\Http\Controllers\Api\Workshop\AiAssistantController;
 use App\Http\Controllers\Api\Workshop\AssignmentController;
 use App\Http\Controllers\Api\Workshop\CustomerController;
 use App\Http\Controllers\Api\Workshop\OrderFileController;
@@ -128,8 +129,11 @@ Route::prefix('v1')->group(function () {
                 Route::post('{folio}/finish', [WorkbenchController::class, 'finish']);
                 Route::post('{folio}/additional-damage', [WorkbenchController::class, 'additionalDamage']);
                 Route::post('{folio}/return-to-counter', [WorkbenchController::class, 'returnToCounter']);
+                // Diagnóstico asistido por IA: solo sugiere, el técnico confirma con /diagnosis
+                Route::post('{folio}/ai-diagnosis', [AiAssistantController::class, 'diagnosis'])->middleware('throttle:ai');
             });
             Route::get('labor-levels', [WorkbenchController::class, 'laborLevels'])->middleware('permission:orders.repair,orders.quote');
+            Route::get('ai/status', [AiAssistantController::class, 'status'])->middleware('permission:orders.repair,orders.quote');
 
             // ── Taller: garantías (C4 mostrador, J4 jefe, T4 técnico · RF-11) ──
             Route::middleware('permission:warranties.rule,orders.receive,orders.deliver')->group(function () {

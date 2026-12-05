@@ -28,6 +28,11 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        // Consultas a la IA: cada una cuesta tokens, así que se limitan por usuario
+        RateLimiter::for('ai', function (Request $request) {
+            return Limit::perMinute(10)->by('ai:'.($request->user()?->id ?: $request->ip()));
+        });
+
         // Protección contra fuerza bruta en los endpoints de acceso: por cuenta y por IP
         RateLimiter::for('login', function (Request $request) {
             $account = mb_strtolower((string) ($request->input('login')
