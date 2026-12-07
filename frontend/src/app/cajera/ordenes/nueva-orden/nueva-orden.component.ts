@@ -7,16 +7,8 @@ import { ClientesService } from '../../clientes/clientes.service';
 import { NuevoClienteComponent } from '../nuevo-cliente/nuevo-cliente.component';
 import { NuevaOrden } from '../ordenes.service';
 import { FotoOrden, FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
+import { TIPOS_EQUIPO, marcasDe, modelosDe } from '../../../compartido/catalogo-equipos';
 
-const TIPOS = ['Teléfono celular', 'Tablet', 'Laptop', 'Smartwatch', 'Consola', 'Audífonos'];
-const MARCAS = ['Samsung', 'Apple', 'Motorola', 'Xiaomi', 'Huawei', 'Oppo', 'Honor', 'Realme', 'Lenovo', 'HP', 'Nintendo', 'Sony'];
-const MODELOS: Record<string, string[]> = {
-  Samsung: ['Galaxy S22 Ultra', 'Galaxy S21', 'Galaxy A12', 'Galaxy A32', 'Galaxy A54', 'Galaxy Tab A8'],
-  Apple: ['iPhone 11', 'iPhone 12', 'iPhone 13', 'iPhone 14', 'iPhone 15', 'iPhone XR', 'iPad 9'],
-  Motorola: ['Moto G84', 'Moto G54', 'Moto E13', 'Edge 40'],
-  Xiaomi: ['Redmi 10', 'Redmi Note 12', 'Redmi Note 13', 'Poco X5'],
-  Huawei: ['P30', 'P30 Lite', 'Y9'],
-};
 const METODOS_ANTICIPO = ['Efectivo', 'Tarjeta', 'Transferencia'];
 const SIN_AMBIGUOS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -63,8 +55,7 @@ export class NuevaOrdenComponent implements AfterViewInit {
   protected readonly errorCliente = signal<string | null>(null);
 
   private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly tipos = TIPOS;
-  protected readonly marcas = MARCAS;
+  protected readonly tipos = TIPOS_EQUIPO;
   protected readonly metodos = METODOS_ANTICIPO;
   protected readonly direccion = textoDireccion;
   protected readonly hoy = formatearFechaCorta(new Date());
@@ -90,8 +81,13 @@ export class NuevaOrdenComponent implements AfterViewInit {
   /** Fotos del equipo al recibirlo (ya reducidas). */
   protected readonly fotos = signal<{ url: string; nombre: string }[]>([]);
   protected readonly fotosVista = computed<FotoOrden[]>(() => this.fotos().map((f, i) => ({ ...f, id: String(i), fecha: new Date().toISOString(), por: 'Recepción' })));
-  protected modelosDe(marca: string): string[] {
-    return MODELOS[marca] ?? [];
+  /** Marcas del tipo de equipo escrito (celular → marcas de celulares). */
+  protected marcasDe(tipo: string): string[] {
+    return marcasDe(tipo);
+  }
+  /** Modelos de esa marca dentro del tipo de equipo (Samsung + celular → Galaxy A…, S…). */
+  protected modelosDe(tipo: string, marca: string): string[] {
+    return modelosDe(tipo, marca);
   }
 
   // C · Anticipo y portal

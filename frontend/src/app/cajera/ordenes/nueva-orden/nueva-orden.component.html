@@ -94,7 +94,7 @@
             <input id="marca" class="campo__input" list="lista-marcas" autocomplete="off" placeholder="Ej. Samsung, Apple, Motorola" [(ngModel)]="marca" />
           </div>
           <datalist id="lista-marcas">
-            @for (m of marcas; track m) {
+            @for (m of marcasDe(tipo); track m) {
               <option [value]="m"></option>
             }
           </datalist>
@@ -105,7 +105,7 @@
             <input id="modelo" class="campo__input" list="lista-modelos" autocomplete="off" placeholder="Ej. Galaxy S22 Ultra" [(ngModel)]="modelo" />
           </div>
           <datalist id="lista-modelos">
-            @for (m of modelosDe(marca); track m) {
+            @for (m of modelosDe(tipo, marca); track m) {
               <option [value]="m"></option>
             }
           </datalist>
