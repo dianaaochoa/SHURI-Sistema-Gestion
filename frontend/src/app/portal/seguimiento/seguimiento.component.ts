@@ -149,10 +149,9 @@ export class SeguimientoComponent {
       presupuesto: o.presupuesto
         ? {
             descripcion: o.presupuesto.descripcion,
-            refacciones: formatearDinero(o.presupuesto.refacciones * 1.16),
-            manoObra: formatearDinero(o.presupuesto.manoObra * 1.16),
+            refacciones: formatearDinero(o.presupuesto.refacciones),
+            manoObra: formatearDinero(o.presupuesto.manoObra),
             total: formatearDinero(total),
-            base: `Base ${formatearDinero(total / 1.16)} + IVA 16% ${formatearDinero(total - total / 1.16)}`,
             aprobado: o.presupuesto.aprobado ? dia(o.presupuesto.aprobado) : '',
             vigencia: vigencia ? `Vigente hasta el ${dia(vigencia.toISOString())} · Garantía ${REGLAS_TALLER.garantiaDias} días` : '',
           }
@@ -162,7 +161,6 @@ export class SeguimientoComponent {
             descripcion: o.adicional.descripcion,
             monto: formatearDinero(o.adicional.monto),
             montoNumero: o.adicional.monto,
-            base: `Base ${formatearDinero(o.adicional.monto / 1.16)} + IVA 16% ${formatearDinero(o.adicional.monto - o.adicional.monto / 1.16)}`,
             autorizado: formatearDinero(total),
             nuevo: formatearDinero(total + o.adicional.monto),
           }

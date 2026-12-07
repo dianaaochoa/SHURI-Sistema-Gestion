@@ -26,7 +26,6 @@ export class NegocioTabComponent {
       lema: lema.join(' · '),
       direccion: c.negocio.direccion.split(',').slice(0, 2).join(','),
       rfc: c.fiscal.rfc,
-      iva: formatearDinero(total - total / 1.16),
       total: formatearDinero(total),
       cajera: this.cajera,
     };

@@ -104,7 +104,7 @@
         </label>
         @if (!aplica()) {
           <label class="campo">
-            <span class="campo__etiqueta">Costo sugerido para el cliente (IVA incluido)</span>
+            <span class="campo__etiqueta">Costo sugerido para el cliente</span>
             <span class="campo__control campo__control--40">
               <input class="campo__input" type="number" min="0" placeholder="Opcional" [value]="costo() ?? ''" (input)="costo.set($any($event.target).valueAsNumber || null)" />
             </span>

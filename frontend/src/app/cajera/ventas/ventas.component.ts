@@ -8,7 +8,7 @@ import { DetalleVentaComponent, fechaVenta } from './detalle-venta/detalle-venta
 import { DevolucionComponent } from './devolucion/devolucion.component';
 import { DocumentosService } from '../documentos/documentos.service';
 import { OrdenesService } from '../ordenes/ordenes.service';
-import { IVA, MetodoPago, redondear } from '../punto-de-venta/venta.service';
+import { MetodoPago, redondear } from '../punto-de-venta/venta.service';
 import {
   Devolucion,
   ESTADOS,
@@ -146,7 +146,7 @@ export class VentasComponent {
       .map((o) => ({ o, total: o.entrega ? (o.entrega.cobrado ?? redondear(o.entrega.pagado - o.anticipo)) : 0 }))
       .filter(({ total }) => total > 0)
       .map(({ o, total }) => {
-        const subtotal = redondear(total / (1 + IVA));
+        const subtotal = total;
         return {
           folio: o.folio,
           fecha: o.entrega!.fecha,
@@ -155,7 +155,7 @@ export class VentasComponent {
           lineas: [{ sku: o.folio, nombre: `Reparación · ${o.equipo}`, precio: subtotal, cantidad: 1, descuento: 0, disponibles: null }],
           descuento: null,
           subtotal,
-          iva: redondear(total - subtotal),
+          iva: 0,
           total,
           metodo: ((o.entrega!.metodo ?? 'efectivo').toLowerCase() as MetodoPago),
           recibido: total,

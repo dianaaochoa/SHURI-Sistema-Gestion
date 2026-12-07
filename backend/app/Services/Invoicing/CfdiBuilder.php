@@ -34,12 +34,14 @@ class CfdiBuilder
         $rate = $this->rate();
 
         if ($global) {
-            return $sales->map(function (Sale $sale) {
-                $base = round((float) $sale->subtotal - (float) $sale->discount, 2);
+            return $sales->map(function (Sale $sale) use ($rate) {
+                // Las ventas ya no guardan IVA: la factura lo desglosa del total pagado
+                $total = round((float) $sale->subtotal - (float) $sale->discount + (float) $sale->tax, 2);
+                $base = round($total / (1 + $rate), 2);
 
                 return [
                     'product_key' => '01010101', 'unit_key' => 'ACT', 'quantity' => 1, 'id' => $sale->folio,
-                    'description' => 'Venta', 'unit_value' => $base, 'amount' => $base, 'tax' => round((float) $sale->tax, 2),
+                    'description' => 'Venta', 'unit_value' => $base, 'amount' => $base, 'tax' => round($total - $base, 2),
                 ];
             })->values()->all();
         }

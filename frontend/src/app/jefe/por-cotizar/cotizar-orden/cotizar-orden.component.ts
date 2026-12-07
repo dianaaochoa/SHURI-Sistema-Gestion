@@ -10,6 +10,8 @@ import { ConfiguracionTallerService } from '../../configuracion/configuracion.se
 import { AgregarRefaccionComponent } from '../agregar-refaccion/agregar-refaccion.component';
 import { existencia } from '../existencia';
 import { DatosEnvio, ResumenCotizacionComponent } from '../resumen-cotizacion/resumen-cotizacion.component';
+import { AsistenteIaService, BorradorCotizacion } from '../../../compartido/asistente-ia/asistente-ia.service';
+import { NIVELES_MANO_OBRA } from '../../../cajera/ordenes/ordenes.api';
 
 /** J3.2 · Cotizar orden: diagnóstico del técnico (solo lectura), conceptos con precios y total para el cliente. */
 @Component({
@@ -35,6 +37,58 @@ export class CotizarOrdenComponent implements OnInit {
   protected readonly dinero = formatearDinero;
   protected readonly conceptos = signal<Concepto[]>([]);
   protected readonly agregando = signal(false);
+
+  // ---------- Borrador con IA ----------
+  private readonly ia = inject(AsistenteIaService);
+  /** Solo con presupuestos reales de la API y la IA configurada en el servidor. */
+  protected readonly conIa = computed(() => this.ia.habilitado() && this.servicio.conApi() && !!this.orden().presupuestoFolio);
+  protected readonly generando = signal(false);
+  protected readonly errorIa = signal<string | null>(null);
+  protected readonly borrador = signal<BorradorCotizacion | null>(null);
+  protected readonly mensajeIa = signal<string | null>(null);
+  /** Conceptos que había antes de aplicar el borrador, para poder deshacerlo. */
+  private anteriores: Concepto[] | null = null;
+
+  /** Pide el borrador y reemplaza los conceptos; los precios vienen del catálogo, el jefe los revisa. */
+  protected generarBorrador(): void {
+    const folio = this.orden().presupuestoFolio;
+    if (!folio || this.generando()) return;
+    this.generando.set(true);
+    this.errorIa.set(null);
+    this.ia.borradorCotizacion(folio).subscribe((r) => {
+      this.generando.set(false);
+      if (!r.ok) {
+        this.errorIa.set(r.mensaje);
+        return;
+      }
+      this.anteriores ??= this.conceptos();
+      this.borrador.set(r.datos);
+      this.conceptos.set(this.conceptosDeBorrador(r.datos));
+      this.mensajeIa.set(r.datos.customer_note);
+    });
+  }
+
+  protected deshacerBorrador(): void {
+    if (this.anteriores) this.conceptos.set(this.anteriores);
+    this.anteriores = null;
+    this.borrador.set(null);
+    this.mensajeIa.set(null);
+  }
+
+  private conceptosDeBorrador(b: BorradorCotizacion): Concepto[] {
+    const lineas: Concepto[] = b.items.map((item) => {
+      if (item.type === 'part') {
+        return { tipo: 'refaccion', descripcion: item.concept, sku: item.sku, cantidad: item.quantity, costo: this.inventario.buscar(item.sku)?.costo ?? 0, precio: item.unit_price };
+      }
+      // "nivel medio" es lo que reconoce el envío para mandar labor_level_id
+      const nivel = NIVELES_MANO_OBRA[item.labor_level_id];
+      return { tipo: 'mano-obra', descripcion: 'Mano de obra', cantidad: 1, costo: 0, precio: item.unit_price, detalle: nivel ? `nivel ${nivel}` : item.concept };
+    });
+    // Piezas fuera del inventario: el jefe pone su precio (el envío no deja mandar precios en 0)
+    const fuera: Concepto[] = b.missing_parts.map((m) => ({ tipo: 'otro', descripcion: m, cantidad: 1, costo: 0, precio: 0 }));
+    const i = lineas.findIndex((c) => c.tipo === 'mano-obra');
+    return i < 0 ? [...lineas, ...fuera] : [...lineas.slice(0, i), ...fuera, ...lineas.slice(i)];
+  }
 
   ngOnInit(): void {
     // Se parte de lo que sugirió el técnico; el jefe pone los precios finales.

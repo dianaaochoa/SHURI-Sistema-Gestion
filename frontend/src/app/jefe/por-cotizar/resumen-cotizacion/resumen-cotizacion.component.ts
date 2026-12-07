@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { InventarioService } from '../../../cajera/inventario/inventario.service';
 import { Concepto, Orden, importeConceptos } from '../../../cajera/ordenes/ordenes.service';
 import { formatearDinero } from '../../../compartido/formato';
@@ -29,7 +29,15 @@ export class ResumenCotizacionComponent {
   readonly conceptos = input.required<Concepto[]>();
   /** Mientras la API recibe el presupuesto, no se puede volver a enviar. */
   readonly enviando = input(false);
+  /** Mensaje para el cliente que redactó el asistente de IA; al llegar uno nuevo reemplaza al escrito. */
+  readonly mensajeSugerido = input<string | null>(null);
   readonly enviar = output<DatosEnvio>();
+
+  constructor() {
+    effect(() => {
+      if (this.mensajeSugerido()) untracked(() => this.mensaje.set(null));
+    });
+  }
   readonly regresar = output<void>();
 
   protected readonly dinero = formatearDinero;
@@ -45,9 +53,9 @@ export class ResumenCotizacionComponent {
   protected readonly total = computed(() => Math.max(0, this.refacciones() + this.manoObra() - this.descuento()));
   protected readonly restante = computed(() => Math.max(0, this.total() - this.orden().anticipo));
 
-  /** Lo que gana el taller sin IVA: total ÷ 1.16 − costo de las piezas (misma regla que el margen de Inventario). */
+  /** Lo que gana el taller: total − costo de las piezas (misma regla que el margen de Inventario). */
   protected readonly utilidad = computed(() => {
-    const neto = this.total() / 1.16;
+    const neto = this.total();
     const costos = this.conceptos().reduce((s, c) => s + c.cantidad * c.costo, 0);
     const importe = Math.round((neto - costos) * 100) / 100;
     return { importe, porcentaje: neto > 0 ? Math.round((importe / neto) * 100) : 0 };
@@ -68,6 +76,7 @@ export class ResumenCotizacionComponent {
   /** "Se cambia batería y conector. El conector llega el 17 oct." */
   protected readonly mensajeElegido = computed(() => {
     if (this.mensaje() !== null) return this.mensaje()!;
+    if (this.mensajeSugerido()) return this.mensajeSugerido()!.slice(0, 400);
     const piezas = this.conceptos().filter((c) => c.tipo !== 'mano-obra' && c.descripcion.trim());
     if (!piezas.length) return '';
     const nombres = piezas.map((c) => minuscula(c.descripcion.trim()));

@@ -3,12 +3,12 @@ import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { formatearDinero } from '../../../compartido/formato';
 import { MOTIVOS_DESCUENTO } from '../clientes.datos';
-import { IVA, VentaService, calcularTotales, redondear } from '../venta.service';
+import { VentaService, calcularTotales, redondear } from '../venta.service';
 
 /**
  * C2.6 · Aplicar descuento (modal).
  * "Toda la venta" guarda el descuento en la venta; "Un artículo" lo pone en el % de esa línea.
- * Se escribe en % o en $ (sobre el total con IVA) y el equivalente se calcula solo. Tope: el descuento máximo de la cajera (AD7).
+ * Se escribe en % o en $ (sobre el total) y el equivalente se calcula solo. Tope: el descuento máximo de la cajera (AD7).
  */
 @Component({
   selector: 'app-aplicar-descuento',
@@ -32,11 +32,11 @@ export class AplicarDescuentoComponent implements AfterViewInit {
   protected readonly valor = signal<number | null>(this.venta.descuentoVenta()?.valor ?? null);
   protected motivo = this.venta.descuentoVenta()?.motivo ?? MOTIVOS_DESCUENTO[0];
 
-  /** Total con IVA al que se aplica el descuento: toda la venta o solo la línea elegida. */
+  /** Total al que se aplica el descuento: toda la venta o solo la línea elegida. */
   protected readonly base = computed(() => {
     if (this.alcance() === 'venta') return this.venta.totalSinDescuentoVenta();
     const linea = this.venta.lineas().find((l) => l.sku === this.sku());
-    return linea ? redondear(linea.precio * linea.cantidad * (1 + IVA)) : 0;
+    return linea ? redondear(linea.precio * linea.cantidad) : 0;
   });
   protected readonly porcentaje = computed(() => {
     const valor = this.valor() ?? 0;
@@ -48,7 +48,7 @@ export class AplicarDescuentoComponent implements AfterViewInit {
   });
   protected readonly excede = computed(() => this.porcentaje() > this.maximo + 0.001);
 
-  /** Resumen "Total antes del descuento / Descuento / Nuevo total" con IVA. */
+  /** Resumen "Total antes del descuento / Descuento / Nuevo total". */
   protected readonly antes = computed(() => {
     if (this.alcance() === 'venta') return this.venta.totalSinDescuentoVenta();
     return calcularTotales(this.lineasCon(0), this.venta.descuentoVenta()).total;

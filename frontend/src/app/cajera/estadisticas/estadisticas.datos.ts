@@ -11,7 +11,7 @@ export interface DiaEstadistico {
   /** Fecha local YYYY-MM-DD. */
   dia: string;
   ventas: number;
-  /** Total de mostrador (IVA incluido). */
+  /** Total de mostrador. */
   mostrador: number;
   /** Cobrado por reparaciones (anticipos y saldos). */
   reparaciones: number;

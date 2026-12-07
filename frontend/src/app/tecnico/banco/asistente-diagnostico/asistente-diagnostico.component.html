@@ -1,0 +1,59 @@
+<section class="asistente" aria-labelledby="titulo-asistente">
+  <div class="fila-titulo">
+    <h4 class="asistente__titulo" id="titulo-asistente"><span class="icono" style="--icono: url(assets/iconos/ia.svg)"></span>Asistente de diagnóstico</h4>
+    @if (sugerencia()) {
+      <button type="button" class="enlace-banco" (click)="cerrar()">Cerrar</button>
+    }
+  </div>
+
+  @if (!sugerencia()) {
+    <p class="tenue">La IA revisa la falla reportada{{ hallazgos().trim() ? ' y lo que llevas escrito' : '' }} y sugiere las fallas más probables con sus piezas.</p>
+    <button type="button" class="boton boton--contorno boton--40" [disabled]="cargando()" (click)="pedir()">
+      <span class="icono" style="--icono: url(assets/iconos/ia.svg)"></span>{{ cargando() ? 'Analizando… puede tardar hasta 30 s' : 'Sugerir con IA' }}
+    </button>
+  }
+
+  @if (error(); as mensaje) {
+    <p class="aviso aviso--error" role="alert">{{ mensaje }}</p>
+  }
+
+  @if (sugerencia(); as s) {
+    <ol class="fallas">
+      @for (f of s.faults; track i; let i = $index) {
+        <li class="falla" [class.falla--usada]="usada() === i">
+          <div class="falla__cabeza">
+            <span class="estado estado--{{ probabilidad[f.probability].tono }}">{{ probabilidad[f.probability].texto }}</span>
+            <span class="falla__texto">{{ f.description }}</span>
+          </div>
+          @if (f.parts.length || f.missing_parts.length) {
+            <ul class="falla__piezas">
+              @for (p of f.parts; track p.id) {
+                <li>{{ p.name }} <span class="estado estado--{{ p.in_stock ? 'exito' : 'advertencia' }}">{{ p.in_stock ? p.stock + ' en stock' : 'Sin stock' }}</span></li>
+              }
+              @for (m of f.missing_parts; track m) {
+                <li>{{ m }} <span class="estado estado--neutro">No está en inventario</span></li>
+              }
+            </ul>
+          }
+          <button type="button" class="enlace-banco" (click)="usarFalla(i)">{{ usada() === i ? 'Usada en el diagnóstico ✓' : 'Usar esta falla' }}</button>
+        </li>
+      } @empty {
+        <li class="tenue">La IA no encontró fallas probables con esta información.</li>
+      }
+    </ol>
+
+    <p class="resumen">
+      @if (s.labor_level) {
+        <span>Mano de obra: <strong>{{ s.labor_level.name }}</strong></span>
+      }
+      @if (s.estimated_minutes) {
+        <span>Tiempo estimado: <strong>{{ textoMinutos(s.estimated_minutes) }}</strong></span>
+      }
+    </p>
+    @if (s.notes) {
+      <p class="aviso aviso--info"><strong>Antes de cambiar piezas:</strong> {{ s.notes }}</p>
+    }
+    <p class="tenue pequeno">{{ s.disclaimer }}</p>
+    <button type="button" class="enlace-banco" [disabled]="cargando()" (click)="pedir()">{{ cargando() ? 'Analizando…' : 'Volver a sugerir' }}</button>
+  }
+</section>

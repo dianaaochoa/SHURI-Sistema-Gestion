@@ -27,7 +27,6 @@ import { Orden } from '../ordenes.service';
           } @else {
             <p class="desglose__fila"><span>Refacciones</span><strong>{{ dinero(orden().presupuesto!.refacciones) }}</strong></p>
             <p class="desglose__fila"><span>Mano de obra</span><strong>{{ dinero(orden().presupuesto!.manoObra) }}</strong></p>
-            <p class="desglose__fila"><span>IVA 16 %</span><strong>{{ dinero(iva()) }}</strong></p>
           }
           <p class="desglose__fila desglose__total"><span>{{ esAdicional() ? 'Nuevo total' : 'Total' }}</span><strong>{{ dinero(totalPropuesto()) }}</strong></p>
         </div>
@@ -90,10 +89,6 @@ export class RespuestaClienteComponent {
   protected readonly totalPropuesto = computed(() => {
     const o = this.orden();
     return this.esAdicional() ? redondear(o.presupuesto!.total + o.adicional!.monto) : o.presupuesto!.total;
-  });
-  protected readonly iva = computed(() => {
-    const p = this.orden().presupuesto!;
-    return redondear(p.total - p.refacciones - p.manoObra);
   });
 
   protected readonly consecuencia = computed(() => {

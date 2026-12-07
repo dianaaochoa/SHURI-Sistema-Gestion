@@ -22,13 +22,23 @@ class CompatiblePartsFinder
      */
     public function forDevice(?Device $device): Collection
     {
+        return $this->search($device?->brand, $device?->model);
+    }
+
+    /**
+     * @param  string|null  $brand  marca ("Samsung"); vacía si no se conoce
+     * @param  string|null  $model  modelo o descripción libre ("Galaxy A52", "Samsung A52 azul")
+     * @return Collection<int, Product>
+     */
+    public function search(?string $brand, ?string $model): Collection
+    {
         $query = Product::query()
             ->where('is_active', true)
             ->where('usable_in_workshop', true)
             ->where('type', 'part');
 
-        $tokens = $this->modelTokens($device?->model);
-        $brand = trim((string) $device?->brand);
+        $tokens = $this->modelTokens($model);
+        $brand = trim((string) $brand);
 
         if ($tokens !== []) {
             // El modelo manda: "Galaxy A52" busca "A52" en el nombre o en "compatible con"

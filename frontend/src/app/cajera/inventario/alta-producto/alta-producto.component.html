@@ -94,7 +94,7 @@
       </div>
       }
       <div class="campo">
-        <label class="campo__etiqueta" for="alta-precio">Precio de venta (IVA incl.) *</label>
+        <label class="campo__etiqueta" for="alta-precio">Precio de venta *</label>
         <div class="campo__control campo__control--40" [class.campo__control--fijo]="edicion && !editarPrecios()" [class.campo__control--error]="error('precio')">
           <span class="moneda">$</span>
           <input id="alta-precio" class="campo__input" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" [disabled]="edicion && !editarPrecios()" [ngModel]="precio()" (ngModelChange)="precio.set($event)" />

@@ -32,7 +32,7 @@ export const CORREOS = {
     titulo: 'Revisa y autoriza tu reparación',
     parrafo: `Hola ${primerNombre(d.nombre)}, el jefe de técnicos ya revisó tu equipo. ${d.descripcion}`,
     destacado: {
-      etiqueta: 'Total · IVA incluido',
+      etiqueta: 'Total',
       valor: formatearDinero(d.total),
       nota: `${d.anticipo > 0 ? `Ya pagaste ${formatearDinero(d.anticipo)} de anticipo. ` : ''}Nada se repara sin tu autorización.`,
       tono: 'info',

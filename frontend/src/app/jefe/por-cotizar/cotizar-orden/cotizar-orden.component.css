@@ -48,3 +48,12 @@ td:nth-child(2) .entrada { width: 56px; }
   .encabezado .estado { margin-top: 0; }
   .diagnostico__datos { margin-left: 0; }
 }
+
+/* Borrador de cotización con IA */
+.ia { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border: 1px dashed var(--color-primario); border-radius: 10px; background: var(--color-primario-suave); }
+.ia__fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ia__texto { margin: 0; font-size: 13px; color: var(--color-marino); }
+.ia__acciones { display: flex; align-items: center; gap: 12px; }
+.ia__acciones .boton { gap: 6px; }
+.ia__acciones .icono { width: 14px; height: 14px; }
+.ia__avisos { margin: 0; padding-left: 18px; font-size: 12px; color: var(--color-advertencia); }

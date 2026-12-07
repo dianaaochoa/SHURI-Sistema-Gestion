@@ -10,7 +10,6 @@ import { CATALOGO } from '../punto-de-venta/catalogo.datos';
 import { CLIENTES, Cliente, PUBLICO_GENERAL } from '../punto-de-venta/clientes.datos';
 import {
   DescuentoVenta,
-  IVA,
   Linea,
   MetodoPago,
   NotaAplicada,
@@ -109,14 +108,14 @@ export function devueltas(venta: VentaRegistrada, sku: string): number {
 
 /**
  * Lo que se le regresa al cliente por `cantidad` piezas de una línea: su precio con descuento de línea,
- * la parte proporcional del descuento a toda la venta y el IVA (lo que realmente pagó).
+ * y la parte proporcional del descuento a toda la venta (lo que realmente pagó).
  */
 export function importeDevolucion(venta: VentaRegistrada, sku: string, cantidad: number): number {
   const linea = venta.lineas.find((l) => l.sku === sku);
   if (!linea || cantidad <= 0) return 0;
   const { subtotalLineas, subtotal } = calcularTotales(venta.lineas, venta.descuento);
   const proporcion = subtotalLineas ? subtotal / subtotalLineas : 1;
-  return redondear(linea.precio * cantidad * (1 - linea.descuento / 100) * proporcion * (1 + IVA));
+  return redondear(linea.precio * cantidad * (1 - linea.descuento / 100) * proporcion);
 }
 
 export const reembolsado = (venta: VentaRegistrada) => redondear(venta.devoluciones.reduce((suma, d) => suma + d.monto, 0));
@@ -379,7 +378,7 @@ export class HistorialVentasService {
         // Las entregas de órdenes y los productos temporales no tienen SKU de inventario
         sku: producto?.sku ?? `${i.type === 'service_order' ? 'ORD' : 'TMP'}-${n + 1}`,
         nombre: i.description,
-        precio: redondear(i.unit_price / (1 + IVA)),
+        precio: i.unit_price,
         cantidad: i.quantity,
         descuento: i.discount_pct,
         disponibles: producto ? producto.stock : null,

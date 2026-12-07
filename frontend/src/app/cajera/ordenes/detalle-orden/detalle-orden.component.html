@@ -17,7 +17,7 @@
         <div class="caja">
           <p class="caja__titulo caja__titulo--advertencia">Presupuesto enviado el {{ diaMes(p.enviado) }} · sin respuesta</p>
           <p>{{ p.descripcion }}</p>
-          <p class="dato"><span>Total (IVA incluido)</span><strong class="fuerte">{{ dinero(p.total) }}</strong></p>
+          <p class="dato"><span>Total</span><strong class="fuerte">{{ dinero(p.total) }}</strong></p>
           @if (o.anticipo) {
             <p class="dato"><span>Anticipo recibido</span><strong>− {{ dinero(o.anticipo) }}</strong></p>
           }
@@ -31,7 +31,7 @@
         <div class="caja">
           <p class="caja__titulo caja__titulo--advertencia">Cargo adicional enviado {{ cuando(a.enviado, false).replace('Hoy', 'hoy') }} · sin respuesta</p>
           <p>{{ a.descripcion }}</p>
-          <p class="dato"><span>Adicional (IVA incluido)</span><strong class="fuerte">{{ dinero(a.monto) }}</strong></p>
+          <p class="dato"><span>Adicional</span><strong class="fuerte">{{ dinero(a.monto) }}</strong></p>
           <p class="dato">
             <span>Ya autorizado ({{ o.presupuesto?.aprobado ? diaMes(o.presupuesto!.aprobado!) : '' }})</span><strong class="fuerte">{{ dinero(o.presupuesto?.total ?? 0) }}</strong>
           </p>

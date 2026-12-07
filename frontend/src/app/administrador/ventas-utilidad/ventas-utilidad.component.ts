@@ -46,7 +46,7 @@ export class VentasUtilidadComponent {
   private readonly descuentos = computed(() => {
     const reales = this.ventasMes()
       .filter((v) => v.estado !== 'cancelada')
-      .reduce((s, v) => s + calcularTotales(v.lineas, v.descuento).descuento * 1.16, 0);
+      .reduce((s, v) => s + calcularTotales(v.lineas, v.descuento).descuento, 0);
     // Con la API ya no hay historial de prueba: solo cuentan los descuentos reales
     if (this.historial.conApi()) return reales;
     const ayer = new Date(new Date().setHours(0, 0, 0, 0) - DIA);

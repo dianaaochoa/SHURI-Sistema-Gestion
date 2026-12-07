@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\Inventory\MovementController;
 use App\Http\Controllers\Api\Inventory\ProductController;
 use App\Http\Controllers\Api\Invoicing\InvoiceController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\Portal\PortalAiController;
 use App\Http\Controllers\Api\Portal\PortalChatController;
 use App\Http\Controllers\Api\Portal\PortalInvoiceController;
 use App\Http\Controllers\Api\Portal\PortalOrderController;
@@ -189,6 +190,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('quotes/to-quote', [QuoteController::class, 'toQuote']);
                 Route::get('quotes/{folio}', [QuoteController::class, 'show']);
                 Route::post('quotes/{folio}/send', [QuoteController::class, 'send']);
+                // Borrador de cotización por IA: devuelve las líneas para /send, no guarda nada
+                Route::post('quotes/{folio}/ai-draft', [AiAssistantController::class, 'quoteDraft'])->middleware('throttle:ai');
                 Route::post('quotes/{folio}/return', [QuoteController::class, 'returnToTechnician']);
                 Route::post('service-orders/{folio}/release', [QuoteController::class, 'release']);
                 Route::post('service-orders/{folio}/confirm-no-repair', [QuoteController::class, 'confirmNoRepair']);
@@ -357,6 +360,10 @@ Route::prefix('v1')->group(function () {
             Route::post('chat', [PortalChatController::class, 'store']);
             Route::get('chat/{conversation}/messages', [PortalChatController::class, 'messages'])->whereNumber('conversation');
             Route::post('chat/{conversation}/messages', [PortalChatController::class, 'send'])->whereNumber('conversation');
+
+            // Pre-diagnóstico con IA: orientativo, sin precios; límite estricto por cliente
+            Route::get('ai/status', [PortalAiController::class, 'status']);
+            Route::post('ai/pre-diagnosis', [PortalAiController::class, 'preDiagnosis'])->middleware('throttle:ai-portal');
 
             // P4.2 Autofacturación (RF-16, simulada)
             Route::get('tax-profiles', [PortalInvoiceController::class, 'profiles']);

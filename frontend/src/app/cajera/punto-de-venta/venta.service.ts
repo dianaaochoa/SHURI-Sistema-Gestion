@@ -9,14 +9,13 @@ import { InventarioService } from '../inventario/inventario.service';
 import { CATALOGO, Producto } from './catalogo.datos';
 import { CLIENTES, Cliente, DatosFiscales, PUBLICO_GENERAL } from './clientes.datos';
 
-export const IVA = 0.16;
 /** Descuento máximo por omisión; el de cada cajera lo define el administrador en AD7 (Figma C2.6). */
 export const DESCUENTO_MAXIMO = 10;
 
 export interface Linea {
   sku: string;
   nombre: string;
-  /** Precio unitario antes de IVA. */
+  /** Precio unitario al cliente (no se cobra IVA). */
   precio: number;
   cantidad: number;
   /** Descuento de la línea en %. */
@@ -28,7 +27,7 @@ export interface Linea {
   itemId?: number;
 }
 
-/** Descuento a toda la venta (C2.6): en % o en $ sobre el total con IVA. */
+/** Descuento a toda la venta (C2.6): en % o en $ sobre el total. */
 export interface DescuentoVenta {
   modo: '%' | '$';
   valor: number;
@@ -48,8 +47,8 @@ export interface VentaPausada {
 export interface ProductoTemporal {
   nombre: string;
   cantidad: number;
-  /** El modal C2.7 captura el precio con IVA incluido. */
-  precioConIva: number;
+  /** Precio de venta que captura el modal C2.7. */
+  precio: number;
   costo: number | null;
   categoria: string;
   nota: string;
@@ -116,22 +115,20 @@ export function totalLinea(linea: Linea): number {
   return redondear(linea.precio * linea.cantidad * (1 - linea.descuento / 100));
 }
 
-/** Totales de un conjunto de líneas con un descuento a toda la venta. Precios antes de IVA. */
+/** Totales de un conjunto de líneas con un descuento a toda la venta. No se cobra IVA: el total es la suma de los precios. */
 export function calcularTotales(lineas: Linea[], descuento: DescuentoVenta | null) {
-  // Se suma sin redondear y se redondea al final: los precios de Inventario traen IVA incluido
-  // (p. ej. $128.45 ÷ 1.16) y redondear a medio camino haría que el total no diera lo de la etiqueta.
+  // Se suma sin redondear y se redondea al final para que el total cuadre con los descuentos en %
   const bruto = lineas.reduce((suma, l) => suma + l.precio * l.cantidad, 0);
   const exactoLineas = lineas.reduce((suma, l) => suma + l.precio * l.cantidad * (1 - l.descuento / 100), 0);
   const exactoDescuentoVenta = !descuento
     ? 0
     : descuento.modo === '%'
       ? (exactoLineas * descuento.valor) / 100
-      : descuento.valor / (1 + IVA);
+      : descuento.valor;
   const exacto = exactoLineas - exactoDescuentoVenta;
   const subtotalLineas = redondear(exactoLineas);
   const subtotal = redondear(exacto);
-  const total = redondear(exacto * (1 + IVA));
-  return { subtotalLineas, subtotal, iva: redondear(total - subtotal), total, descuento: redondear(bruto - exacto) };
+  return { subtotalLineas, subtotal, iva: 0, total: subtotal, descuento: redondear(bruto - exacto) };
 }
 
 const folio = (numero: number) => `V-${String(numero).padStart(5, '0')}`;
@@ -198,7 +195,7 @@ export class VentaService {
   readonly descuento = computed(() => this.totales().descuento);
   readonly iva = computed(() => this.totales().iva);
   readonly total = computed(() => this.totales().total);
-  /** Total con IVA sin el descuento a toda la venta (C2.6 "Total actual"). */
+  /** Total sin el descuento a toda la venta (C2.6 "Total actual"). */
   readonly totalSinDescuentoVenta = computed(() => calcularTotales(this.lineasActuales(), null).total);
   /** Nombre que muestra el botón de cliente (Figma: "Cliente general"). */
   readonly etiquetaCliente = computed(() => (this.cliente().id === PUBLICO_GENERAL.id ? 'Cliente general' : this.cliente().nombre));
@@ -220,7 +217,7 @@ export class VentaService {
       {
         sku,
         nombre: temporal.nombre,
-        precio: redondear(temporal.precioConIva / (1 + IVA)),
+        precio: redondear(temporal.precio),
         cantidad: temporal.cantidad,
         descuento: 0,
         disponibles: null,
@@ -311,20 +308,20 @@ export class VentaService {
    * C2 · Cobra la venta en la API (POST /sales). El servidor pone los precios del catálogo, descuenta
    * el inventario y la registra en el turno de caja; el folio, el total y el cambio son los suyos.
    * - El descuento a toda la venta se reparte como % en cada renglón (la API descuenta por renglón).
-   * - Los productos temporales (TMP-…) van como renglón libre con su precio con IVA.
+   * - Los productos temporales (TMP-…) van como renglón libre con su precio.
    * - Con una sola forma de pago no se manda el monto: se cobra exactamente el total del servidor.
    */
   cobrarEnApi(pago: Pago, autorizacion?: { usuario: string; clave: string }): Observable<{ ok: true; cobrada: VentaCobrada } | { ok: false; mensaje: string; requiereAutorizacion?: boolean }> {
     const lineas = this.lineas();
     const d = this.descuentoVenta();
-    // % extra de toda la venta: en $ se calcula sobre el total con IVA ya con los descuentos por renglón
+    // % extra de toda la venta: en $ se calcula sobre el total ya con los descuentos por renglón
     const extra = !d ? 0 : d.modo === '%' ? d.valor : Math.min(100, (d.valor / Math.max(0.01, this.totalSinDescuentoVenta())) * 100);
     const pct = (linea: number) => redondear(100 - (100 - linea) * (1 - extra / 100));
 
     const items = lineas.map((l) => {
       const producto = this.inventario.buscar(l.sku);
       if (l.disponibles === null || !producto?.id) {
-        return { type: 'custom', description: `${l.nombre}${l.nota ? ` · ${l.nota}` : ''}`.slice(0, 150), unit_price: redondear(l.precio * (1 + IVA)), quantity: l.cantidad, discount_pct: pct(l.descuento) };
+        return { type: 'custom', description: `${l.nombre}${l.nota ? ` · ${l.nota}` : ''}`.slice(0, 150), unit_price: redondear(l.precio), quantity: l.cantidad, discount_pct: pct(l.descuento) };
       }
       return { type: 'product', product_id: producto.id, quantity: l.cantidad, discount_pct: pct(l.descuento) };
     });

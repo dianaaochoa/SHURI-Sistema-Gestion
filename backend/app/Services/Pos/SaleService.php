@@ -306,8 +306,8 @@ class SaleService
     }
 
     /**
-     * Totales con IVA. Si los precios ya incluyen IVA (setting prices_include_tax),
-     * el IVA se desglosa del total; si no, se suma.
+     * Totales de la venta. No se cobra ni se desglosa IVA: el cliente paga el precio de cada
+     * renglón menos el descuento, y el IVA queda en 0 (solo la factura lo desglosa).
      *
      * @param  array<int, array<string, mixed>>  $lines
      * @return array{subtotal: float, discount: float, tax: float, total: float}
@@ -316,20 +316,8 @@ class SaleService
     {
         $gross = round(array_sum(array_column($lines, 'gross')), 2);
         $discount = round(array_sum(array_column($lines, 'discount_amount')), 2);
-        $rate = (float) $this->settings->get('tax_rate', 16) / 100;
 
-        if ($this->settings->get('prices_include_tax', true)) {
-            $total = round($gross - $discount, 2);
-            $net = round($total / (1 + $rate), 2);
-            $subtotal = round($gross / (1 + $rate), 2);
-
-            // subtotal − descuento + IVA = total, sin errores de redondeo
-            return ['subtotal' => $subtotal, 'discount' => round($subtotal - $net, 2), 'tax' => round($total - $net, 2), 'total' => $total];
-        }
-
-        $tax = round(($gross - $discount) * $rate, 2);
-
-        return ['subtotal' => $gross, 'discount' => $discount, 'tax' => $tax, 'total' => round($gross - $discount + $tax, 2)];
+        return ['subtotal' => $gross, 'discount' => $discount, 'tax' => 0.0, 'total' => round($gross - $discount, 2)];
     }
 
     /**

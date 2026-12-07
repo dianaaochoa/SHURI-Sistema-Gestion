@@ -30,7 +30,6 @@
         </label>
       </div>
       <label class="casilla"><input type="checkbox" [checked]="c().ticket.logo" (change)="s.campo('ticket', 'logo', $any($event.target).checked)" />Mostrar logo en el ticket</label>
-      <label class="casilla"><input type="checkbox" [checked]="c().ticket.desgloseIva" (change)="s.campo('ticket', 'desgloseIva', $any($event.target).checked)" />Imprimir desglose de IVA</label>
       <label class="casilla"><input type="checkbox" [checked]="c().ticket.quienCobro" (change)="s.campo('ticket', 'quienCobro', $any($event.target).checked)" />Imprimir nombre de quien cobró</label>
     </section>
   </div>
@@ -46,7 +45,6 @@
       <div class="ticket__lineas">
         <p class="renglon"><span>Mica cristal templado</span><strong>$100.00</strong></p>
         <p class="renglon"><span>Cargador USB-C 20W</span><strong>$250.00</strong></p>
-        @if (c().ticket.desgloseIva) { <p class="renglon"><span>IVA incluido</span><strong>{{ vista().iva }}</strong></p> }
         <p class="renglon"><span>Total</span><strong>{{ vista().total }}</strong></p>
       </div>
       <p class="ticket__gracias">{{ c().ticket.encabezado }}</p>

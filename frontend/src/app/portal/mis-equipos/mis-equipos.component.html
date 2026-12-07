@@ -33,6 +33,14 @@
     <p class="vacio">Todavía no hay equipos con tu correo. Si dejaste uno hace poco, pide en el taller que revisen tu correo registrado.</p>
   }
 
+  @if (iaHabilitada()) {
+    <a class="pre-diagnostico" routerLink="/portal/pre-diagnostico">
+      <span class="icono" style="--icono: url(assets/iconos/ia.svg)"></span>
+      <span><strong>¿Tu equipo falla?</strong><small>Obtén un pre-diagnóstico gratis con IA antes de traerlo.</small></span>
+      <img src="assets/cajera/chev-r.svg" width="16" height="16" alt="" />
+    </a>
+  }
+
   <span class="espacio"></span>
   <div class="acciones">
     @if (chat(); as ruta) {

@@ -1,0 +1,13 @@
+.dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.resultado { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--color-borde); border-radius: 12px; background: var(--color-superficie); }
+.resultado__titulo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 700; color: var(--color-marino); }
+.resultado__titulo .icono { width: 18px; height: 18px; color: var(--color-primario); }
+.causa { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 10px; background: var(--color-fondo); }
+.causa__cabeza { display: flex; }
+.causa__texto { margin: 0; font-size: 14px; color: var(--color-texto-secundario); }
+.causa__piezas-titulo { margin: 0; font-size: 12px; font-weight: 600; color: var(--color-texto-tenue); }
+.causa__piezas, .consejos ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-left: 18px; font-size: 13px; }
+.tiempo { margin: 0; font-size: 14px; }
+.acciones { display: flex; flex-direction: column; gap: 10px; }
+
+@media (max-width: 400px) { .dos { grid-template-columns: 1fr; } }

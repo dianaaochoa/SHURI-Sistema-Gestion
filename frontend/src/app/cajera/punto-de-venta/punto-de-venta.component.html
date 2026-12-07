@@ -25,7 +25,6 @@
             @if (!venta.vacia()) {
               · {{ venta.lineas().length }} {{ venta.lineas().length === 1 ? 'concepto' : 'conceptos' }}
             }
-            · Precios antes de IVA
           </p>
         </div>
         <div class="ticket__acciones">
@@ -82,8 +81,8 @@
       <footer class="cobro" [class.cobro--vacio]="venta.vacia()">
         <div class="cobro__totales">
           <div class="cobro__base">
-            <p>Subtotal <strong>{{ dinero(venta.subtotal()) }}</strong></p>
-            <p>IVA 16% <strong>{{ dinero(venta.iva()) }}</strong></p>
+            <p>Subtotal <strong>{{ dinero(venta.total() + venta.descuento()) }}</strong></p>
+            <p>Descuento <strong>{{ dinero(venta.descuento()) }}</strong></p>
           </div>
           <div class="cobro__total">
             <span>TOTAL MXN</span>

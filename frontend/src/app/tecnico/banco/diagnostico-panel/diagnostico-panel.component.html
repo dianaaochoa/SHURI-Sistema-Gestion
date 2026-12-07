@@ -11,6 +11,9 @@
 
   <section class="tarjeta-banco diagnostico">
     <h3 class="titulo-banco"><span class="icono" style="--icono: url(assets/ventas/search.svg)"></span>Diagnóstico del técnico</h3>
+    @if (conIa()) {
+      <app-asistente-diagnostico [folio]="orden().folio" [hallazgos]="falla()" (usar)="usarSugerencia($event)" />
+    }
     <label class="campo">
       <span class="campo__etiqueta">Falla encontrada *</span>
       <textarea class="campo__area" rows="3" placeholder="Qué encontraste al revisar el equipo…" [class.campo__area--error]="intentado() && faltaFalla()" [value]="falla()" (input)="falla.set($any($event.target).value)"></textarea>
@@ -58,6 +61,9 @@
   <h3 class="titulo-banco"><span class="icono" style="--icono: url(assets/menu/receipt.svg)"></span>Propuesta para cotizar</h3>
   <p class="tenue">El jefe de técnicos revisa la propuesta, pone precios y la envía al cliente.</p>
   <app-buscar-pieza [folio]="orden().folio" (elegida)="agregar($event)" />
+  @if (piezasNoEncontradas().length) {
+    <p class="aviso-ia" role="status">No se encontraron en el inventario: {{ piezasNoEncontradas().join(', ') }}. Búscalas a mano.</p>
+  }
 
   @for (x of piezas(); track x.producto.sku) {
     <div class="pieza">

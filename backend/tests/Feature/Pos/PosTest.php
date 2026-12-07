@@ -95,7 +95,7 @@ class PosTest extends TestCase
             ->assertJsonValidationErrors(['cash_shift' => 'Abre tu turno de caja antes de cobrar.']);
     }
 
-    public function test_sells_products_with_cash_change_iva_and_stock_out(): void
+    public function test_sells_products_with_cash_change_without_iva_and_stock_out(): void
     {
         $product = $this->product(['stock' => 5]);
 
@@ -106,8 +106,8 @@ class PosTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.status', 'paid')
             ->assertJsonPath('data.total', 1800)
-            ->assertJsonPath('data.tax', 248.28)          // IVA incluido en el precio (16 %)
-            ->assertJsonPath('data.subtotal', 1551.72)
+            ->assertJsonPath('data.tax', 0)               // No se cobra ni se desglosa IVA
+            ->assertJsonPath('data.subtotal', 1800)
             ->assertJsonPath('data.change', 200)
             ->assertJsonPath('data.items.0.unit_price', 900);
 

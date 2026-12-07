@@ -33,6 +33,16 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('ai:'.($request->user()?->id ?: $request->ip()));
         });
 
+        // Pre-diagnóstico del portal: más estricto, por cliente (por minuto y por día)
+        RateLimiter::for('ai-portal', function (Request $request) {
+            $key = 'ai-portal:'.($request->user()?->id ?: $request->ip());
+
+            return [
+                Limit::perMinute(3)->by($key),
+                Limit::perDay(15)->by($key.':dia'),
+            ];
+        });
+
         // Protección contra fuerza bruta en los endpoints de acceso: por cuenta y por IP
         RateLimiter::for('login', function (Request $request) {
             $account = mb_strtolower((string) ($request->input('login')

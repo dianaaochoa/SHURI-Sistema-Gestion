@@ -35,9 +35,6 @@
           @if (t.descuento > 0) {
             <p class="t-renglon"><span>Ahorro por descuentos</span><strong>{{ dinero(t.descuento) }}</strong></p>
           }
-          @if (ticket().desgloseIva) {
-            <p class="t-renglon"><span>IVA 16 %</span><strong>{{ dinero(d.venta.iva) }}</strong></p>
-          }
           <p class="t-renglon t-total"><span>TOTAL MXN</span><strong>{{ dinero(d.venta.total) }}</strong></p>
           @if (d.venta.nota) {
             <p class="t-renglon"><span>Pagado con nota {{ d.venta.nota.folio }}</span><strong>{{ dinero(d.venta.nota.monto) }}</strong></p>

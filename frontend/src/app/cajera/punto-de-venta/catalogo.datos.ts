@@ -1,6 +1,6 @@
 /**
  * Precios de Figma (C2.1, C2.9 y C3) para las ventas de prueba ya hechas: el historial de Ventas
- * y las ventas en espera. Precios antes de IVA, como los muestra el ticket.
+ * y las ventas en espera. Precios al cliente, sin IVA aparte.
  * Lo que se vende hoy sale de Inventario (`InventarioService`), no de aquí.
  */
 
@@ -8,7 +8,7 @@ export interface Producto {
   sku: string;
   nombre: string;
   categoria: string;
-  /** Precio unitario antes de IVA. */
+  /** Precio unitario al cliente. */
   precio: number;
   /** Stock menos lo apartado para reparaciones (regla de Figma C2.3). */
   disponibles: number;

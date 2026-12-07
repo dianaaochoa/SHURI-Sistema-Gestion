@@ -41,7 +41,7 @@ const METODOS: { id: MetodoSimple; texto: string; icono: string }[] = [
         }
       }
       @default {
-        <p class="renglon"><span>Total del trabajo (IVA incluido)</span><strong>{{ dinero(o.presupuesto?.total ?? 0) }}</strong></p>
+        <p class="renglon"><span>Total del trabajo</span><strong>{{ dinero(o.presupuesto?.total ?? 0) }}</strong></p>
         @if (o.anticipo) {
           <p class="renglon"><span>Anticipo recibido el {{ diaMes(o.recibido) }}</span><strong>− {{ dinero(o.anticipo) }}</strong></p>
         }

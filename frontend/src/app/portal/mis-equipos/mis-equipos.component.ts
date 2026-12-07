@@ -18,6 +18,7 @@ export class MisEquiposComponent {
   private readonly router = inject(Router);
 
   protected readonly cliente = this.portal.cliente;
+  protected readonly iaHabilitada = this.portal.iaHabilitada;
   protected readonly clausulas = signal(false);
   protected readonly telefono = NEGOCIO.telefono.replace(/\s/g, '');
   protected readonly pasos = [1, 2, 3, 4, 5, 6];

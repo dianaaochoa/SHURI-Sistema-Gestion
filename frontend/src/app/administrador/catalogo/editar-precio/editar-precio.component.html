@@ -18,7 +18,7 @@
         <span class="campo__control campo__control--40 solo-lectura"><input class="campo__input" readonly [value]="ultimo()" /></span>
       </label>
       <label class="campo">
-        <span class="campo__etiqueta">Precio de venta (IVA incluido) *</span>
+        <span class="campo__etiqueta">Precio de venta *</span>
         <span class="campo__control campo__control--40" [class.campo__control--error]="intentado() && !(precioActual() > 0)">
           <span class="signo">$</span>
           <input class="campo__input" type="number" min="0" step="0.01" [value]="precioActual()" (input)="precio.set($any($event.target).valueAsNumber)" />

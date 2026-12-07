@@ -46,9 +46,9 @@ export function estadoStock(p: ProductoInventario): EstadoStock {
   return 'suficiente';
 }
 
-/** Margen sobre el precio sin IVA: (precio/1.16 − costo) / (precio/1.16). */
+/** Margen sobre el precio de venta (no se cobra IVA): (precio − costo) / precio. */
 export function margen(costo: number, precio: number): { porcentaje: number; importe: number } {
-  const neto = precio / (1 + IVA);
+  const neto = precio;
   const importe = redondear(neto - costo);
   return { porcentaje: neto > 0 ? Math.round((importe / neto) * 100) : 0, importe };
 }

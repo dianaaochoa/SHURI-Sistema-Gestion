@@ -61,9 +61,9 @@ export interface Concepto {
   descripcion: string;
   sku?: string;
   cantidad: number;
-  /** Costo unitario interno, sin IVA (0 en mano de obra). Solo lo ve el taller. */
+  /** Costo unitario interno (0 en mano de obra). Solo lo ve el taller. */
   costo: number;
-  /** Precio unitario al cliente, IVA incluido. */
+  /** Precio unitario al cliente (no se cobra IVA). */
   precio: number;
   /** "1 h 30 min · nivel medio" */
   detalle?: string;
@@ -75,7 +75,7 @@ export interface Presupuesto {
   descripcion: string;
   refacciones: number;
   manoObra: number;
-  /** IVA incluido */
+  /** Refacciones + mano de obra − descuento (sin IVA) */
   total: number;
   /** ISO de la aprobación (si ya se aprobó). */
   aprobado?: string;
@@ -85,13 +85,12 @@ export interface Presupuesto {
   vigenciaDias?: number;
 }
 
-/** Importe al cliente de una lista de conceptos (IVA incluido). */
+/** Importe al cliente de una lista de conceptos. */
 export const importeConceptos = (lista: Concepto[]) => redondear(lista.reduce((s, c) => s + c.cantidad * c.precio, 0));
 
 export interface Adicional {
   enviado: string;
   descripcion: string;
-  /** IVA incluido */
   monto: number;
 }
 
@@ -194,7 +193,7 @@ export interface ReporteGarantia {
   recomienda: 'aplica' | 'no-aplica';
   /** "humedad posterior", "pieza defectuosa" */
   motivo: string;
-  /** Costo sugerido si no aplica (IVA incluido). */
+  /** Costo sugerido si no aplica. */
   costo?: number;
 }
 
@@ -459,7 +458,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('CR'),
       estado: 'en-garantia',
       trabajo: 'Puerto de carga',
-      presupuesto: { enviado: hace(16, '15:00'), descripcion: 'Cambio de puerto de carga.', refacciones: 420, manoObra: 182.07, total: 698.4, aprobado: hace(16, '17:00') },
+      presupuesto: { enviado: hace(16, '15:00'), descripcion: 'Cambio de puerto de carga.', refacciones: 420, manoObra: 278.4, total: 698.4, aprobado: hace(16, '17:00') },
       listaDesde: hace(14, '13:00'),
       entrega: { fecha: hace(13, '12:00'), por: 'Ana Martínez · Caja 01', pagado: 698.4 },
       garantia: {
@@ -491,7 +490,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('LO'),
       estado: 'en-garantia',
       trabajo: 'Cambio de micrófono',
-      presupuesto: { enviado: hace(19, '14:00'), descripcion: 'Cambio de micrófono inferior.', refacciones: 180, manoObra: 164.83, total: 400, aprobado: hace(19, '16:00') },
+      presupuesto: { enviado: hace(19, '14:00'), descripcion: 'Cambio de micrófono inferior.', refacciones: 180, manoObra: 220, total: 400, aprobado: hace(19, '16:00') },
       listaDesde: hace(17, '12:00'),
       entrega: { fecha: hace(16, '13:00'), por: 'Ana Martínez · Caja 01', pagado: 400 },
       garantia: { recibida: horas(3), falla: 'En llamadas no me escuchan bien.', dictamen: 'En revisión', resolucion: '' },
@@ -508,7 +507,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('MV'),
       estado: 'en-garantia',
       trabajo: 'Cambio de batería',
-      presupuesto: { enviado: hace(22, '13:00'), descripcion: 'Cambio de batería.', refacciones: 380, manoObra: 136.21, total: 598.8, aprobado: hace(22, '15:00') },
+      presupuesto: { enviado: hace(22, '13:00'), descripcion: 'Cambio de batería.', refacciones: 380, manoObra: 218.8, total: 598.8, aprobado: hace(22, '15:00') },
       listaDesde: hace(20, '12:00'),
       entrega: { fecha: hace(19, '17:00'), por: 'Luis Peña · Caja 01', pagado: 598.8 },
       garantia: {
@@ -532,7 +531,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('CR'),
       estado: 'en-garantia',
       trabajo: 'Cambio de puerto de carga',
-      presupuesto: { enviado: hace(27, '15:00'), descripcion: 'Cambio de puerto de carga.', refacciones: 480, manoObra: 210, total: 800, aprobado: hace(27, '17:00') },
+      presupuesto: { enviado: hace(27, '15:00'), descripcion: 'Cambio de puerto de carga.', refacciones: 480, manoObra: 320, total: 800, aprobado: hace(27, '17:00') },
       listaDesde: hace(25, '13:00'),
       entrega: { fecha: hace(24, '12:00'), por: 'Ana Martínez · Caja 01', pagado: 800 },
       garantia: {
@@ -568,7 +567,7 @@ function ordenesDemo(): Orden[] {
         enviado: hace(4, '09:40'),
         descripcion: 'Pantalla rota y táctil sin respuesta. Reemplazo del módulo completo.',
         refacciones: 700,
-        manoObra: 291.38,
+        manoObra: 450,
         total: 1150,
       },
       anticipo: 300,
@@ -589,7 +588,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('CR'),
       estado: 'adicional',
       trabajo: 'Cambio de pantalla',
-      presupuesto: { enviado: hace(11, '15:00'), descripcion: 'Cambio de pantalla AMOLED.', refacciones: 750, manoObra: 267.24, total: 1180, aprobado: hace(11, '16:10') },
+      presupuesto: { enviado: hace(11, '15:00'), descripcion: 'Cambio de pantalla AMOLED.', refacciones: 750, manoObra: 430, total: 1180, aprobado: hace(11, '16:10') },
       adicional: { enviado: hace(0, '11:30'), descripcion: 'Flex de cámara frontal roto; la cámara no enciende. Lo autorizado sigue en curso.', monto: 530 },
       historial: [
         ev(11, '10:30', 'Recibido por Ana Martínez'),
@@ -608,7 +607,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('MV'),
       estado: 'esperando-refaccion',
       trabajo: 'Cambio de batería',
-      presupuesto: { enviado: hace(3, '16:00'), descripcion: 'Batería al 71 %. Cambio de batería.', refacciones: 420, manoObra: 140.34, total: 650, aprobado: hace(2, '09:15') },
+      presupuesto: { enviado: hace(3, '16:00'), descripcion: 'Batería al 71 %. Cambio de batería.', refacciones: 420, manoObra: 230, total: 650, aprobado: hace(2, '09:15') },
       pausa: { desde: horas(3), motivo: 'Esperando refacción', detalle: 'Solicitud R-211: Kit de sellos iPhone 11 · sin stock, pedido al proveedor (llega mañana)' },
       prometida: prometidaEn(1),
       historial: [ev(3, '12:10', 'Recibido por Ana Martínez'), ev(2, '09:15', 'Presupuesto aprobado en el portal'), ev(1, '13:00', 'Refacción pedida al proveedor'), { fecha: horas(3), texto: 'Pausada por Mariana: esperando refacción' }],
@@ -624,7 +623,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('LO'),
       estado: 'en-taller',
       trabajo: 'Puerto USB-C y flex de carga',
-      presupuesto: { enviado: hace(3, '15:30'), descripcion: 'No carga: puerto USB-C dañado y flex de carga con falso contacto.', refacciones: 928, manoObra: 372, total: 1508, aprobado: hace(2, '10:05') },
+      presupuesto: { enviado: hace(3, '15:30'), descripcion: 'No carga: puerto USB-C dañado y flex de carga con falso contacto.', refacciones: 928, manoObra: 580, total: 1508, aprobado: hace(2, '10:05') },
       anticipo: 300,
       metodoAnticipo: 'efectivo',
       accesorios: 'Funda transparente',
@@ -663,7 +662,7 @@ function ordenesDemo(): Orden[] {
       trabajo: 'Batería y limpieza de puerto',
       accesorios: 'Funda transparente',
       realizado: 'Cambio de batería. Pruebas de carga rápida (25 W) y de pantalla correctas.',
-      presupuesto: { enviado: hace(10, '16:00'), descripcion: 'Batería y limpieza de puerto.', refacciones: 520, manoObra: 247.24, total: 890, aprobado: hace(9, '11:00') },
+      presupuesto: { enviado: hace(10, '16:00'), descripcion: 'Batería y limpieza de puerto.', refacciones: 520, manoObra: 370, total: 890, aprobado: hace(9, '11:00') },
       listaDesde: hace(4, '17:45'),
       historial: [
         ev(10, '10:00', 'Recibido por Ana Martínez'),
@@ -684,7 +683,7 @@ function ordenesDemo(): Orden[] {
       trabajo: 'Limpieza por humedad',
       accesorios: 'Ninguno',
       realizado: 'Limpieza por humedad de carga. Pruebas de carga y autonomía correctas.',
-      presupuesto: { enviado: hace(9, '16:00'), descripcion: 'Limpieza por humedad.', refacciones: 600, manoObra: 425.86, total: 1190, aprobado: hace(8, '10:00') },
+      presupuesto: { enviado: hace(9, '16:00'), descripcion: 'Limpieza por humedad.', refacciones: 600, manoObra: 590, total: 1190, aprobado: hace(8, '10:00') },
       anticipo: 300,
       listaDesde: hace(5, '17:45'),
       historial: [ev(9, '11:30', 'Recibido por Ana Martínez'), ev(8, '10:00', 'Presupuesto aprobado en el portal'), ev(5, '17:45', 'Aviso de “Listo” en el portal')],
@@ -700,7 +699,7 @@ function ordenesDemo(): Orden[] {
       estado: 'garantia-lista',
       trabajo: 'Cambio de pantalla',
       accesorios: 'Ninguno',
-      presupuesto: { enviado: hace(24, '12:00'), descripcion: 'Cambio de pantalla.', refacciones: 1300, manoObra: 424.14, total: 2000, aprobado: hace(24, '15:00') },
+      presupuesto: { enviado: hace(24, '12:00'), descripcion: 'Cambio de pantalla.', refacciones: 1300, manoObra: 700, total: 2000, aprobado: hace(24, '15:00') },
       listaDesde: hace(1, '16:30'),
       entrega: { fecha: hace(20, '12:00'), por: 'Ana Martínez · Caja 01', pagado: 2000 },
       garantia: {
@@ -721,7 +720,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('MV'),
       estado: 'terminada',
       trabajo: 'Cambio de pantalla OLED',
-      presupuesto: { enviado: hace(17, '12:00'), descripcion: 'Cambio de pantalla OLED.', refacciones: 760, manoObra: 240, total: 1160, aprobado: hace(17, '18:00') },
+      presupuesto: { enviado: hace(17, '12:00'), descripcion: 'Cambio de pantalla OLED.', refacciones: 760, manoObra: 400, total: 1160, aprobado: hace(17, '18:00') },
       listaDesde: hace(11, '18:00'),
       entrega: { fecha: hace(10, '12:30'), por: 'Ana Martínez · Caja 01', pagado: 1160 },
       historial: [
@@ -758,7 +757,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('LO'),
       estado: 'vencida',
       trabajo: 'Cambio de centro de carga',
-      presupuesto: { enviado: hace(44, '12:00'), descripcion: 'Cambio de centro de carga.', refacciones: 240, manoObra: 122.07, total: 420, aprobado: hace(43, '10:00') },
+      presupuesto: { enviado: hace(44, '12:00'), descripcion: 'Cambio de centro de carga.', refacciones: 240, manoObra: 180, total: 420, aprobado: hace(43, '10:00') },
       listaDesde: hace(36, '17:00'),
       historial: [ev(45, '10:00', 'Recibido'), ev(36, '17:00', 'Aviso de “Listo” en el portal')],
       contactos: [ev(36, '17:00', 'Aviso de “Listo” en el portal'), ev(29, '10:00', 'Recordatorio en el portal (sin respuesta)')],
@@ -773,7 +772,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('CR'),
       estado: 'vencida',
       trabajo: 'Cambio de pantalla',
-      presupuesto: { enviado: hace(37, '12:00'), descripcion: 'Cambio de pantalla.', refacciones: 220, manoObra: 107.59, total: 380, aprobado: hace(37, '15:00') },
+      presupuesto: { enviado: hace(37, '12:00'), descripcion: 'Cambio de pantalla.', refacciones: 220, manoObra: 160, total: 380, aprobado: hace(37, '15:00') },
       listaDesde: hace(31, '17:00'),
       historial: [ev(38, '10:00', 'Recibido'), ev(31, '17:00', 'Aviso de “Listo” en el portal')],
       contactos: [ev(31, '17:00', 'Aviso de “Listo” en el portal')],
@@ -788,7 +787,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('MV'),
       estado: 'vencida',
       trabajo: 'Cambio de batería y cámara',
-      presupuesto: { enviado: hace(34, '12:00'), descripcion: 'Batería y cámara trasera.', refacciones: 330, manoObra: 135.52, total: 540, aprobado: hace(34, '18:00') },
+      presupuesto: { enviado: hace(34, '12:00'), descripcion: 'Batería y cámara trasera.', refacciones: 330, manoObra: 210, total: 540, aprobado: hace(34, '18:00') },
       listaDesde: hace(30, '17:00'),
       historial: [ev(35, '10:00', 'Recibido'), ev(30, '17:00', 'Aviso de “Listo” en el portal')],
       contactos: [ev(30, '17:00', 'Aviso de “Listo” en el portal')],
@@ -823,7 +822,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('CR'),
       estado: 'bodega',
       trabajo: 'Cambio de batería',
-      presupuesto: { enviado: hace(59, '12:00'), descripcion: 'Cambio de batería.', refacciones: 300, manoObra: 131.03, total: 500, aprobado: hace(59, '16:00') },
+      presupuesto: { enviado: hace(59, '12:00'), descripcion: 'Cambio de batería.', refacciones: 300, manoObra: 200, total: 500, aprobado: hace(59, '16:00') },
       anticipo: 200,
       listaDesde: hace(48, '17:00'),
       bodega: { ubicacion: 'Bodega trasera', estante: 'B-1', enviado: hace(17, '10:00'), por: 'Ana Martínez' },
@@ -840,7 +839,7 @@ function ordenesDemo(): Orden[] {
       tecnico: tecnico('MV'),
       estado: 'bodega',
       trabajo: 'Cambio de pantalla',
-      presupuesto: { enviado: hace(69, '12:00'), descripcion: 'Cambio de pantalla.', refacciones: 900, manoObra: 307.76, total: 1400, aprobado: hace(69, '18:00') },
+      presupuesto: { enviado: hace(69, '12:00'), descripcion: 'Cambio de pantalla.', refacciones: 900, manoObra: 500, total: 1400, aprobado: hace(69, '18:00') },
       anticipo: 400,
       listaDesde: hace(57, '17:00'),
       bodega: { ubicacion: 'Bodega trasera', estante: 'B-2', enviado: hace(26, '10:00'), por: 'Ana Martínez' },
@@ -1584,9 +1583,8 @@ export class OrdenesService {
     }
     const ahora = ahoraIso();
     this.actualizar(folio, (o) => {
-      const refaccionesPublico = importeConceptos(datos.conceptos.filter((c) => c.tipo !== 'mano-obra'));
+      const refacciones = importeConceptos(datos.conceptos.filter((c) => c.tipo !== 'mano-obra'));
       const total = redondear(importeConceptos(datos.conceptos) - datos.descuento);
-      const refacciones = redondear(refaccionesPublico / 1.16);
       const texto = `Presupuesto de $${total.toLocaleString('es-MX', { minimumFractionDigits: 2 })} enviado al portal por ${datos.por}`;
       return {
         ...o,
@@ -1596,7 +1594,7 @@ export class OrdenesService {
           enviado: ahora,
           descripcion: datos.mensaje.trim(),
           refacciones,
-          manoObra: redondear(total / 1.16 - refacciones),
+          manoObra: redondear(total - refacciones),
           total,
           conceptos: datos.conceptos,
           descuento: datos.descuento,
@@ -1765,18 +1763,20 @@ export class OrdenesService {
   }
 
   /** T3.1 · El técnico envía su diagnóstico y la propuesta: la orden pasa a "Por cotizar" en el tablero del jefe (J3). */
-  enviarDiagnostico(folio: string, d: { texto: string; resumen: string; causa: string; dificultad: string; tiempo: string; nota: string; conceptos: Concepto[]; por: string }): Observable<ResultadoOrden> {
+  enviarDiagnostico(folio: string, d: { texto: string; resumen: string; causa: string; dificultad: string; tiempo: string; nota: string; conceptos: Concepto[]; nivel?: string; por: string }): Observable<ResultadoOrden> {
     if (this.desdeApi()) {
       // La propuesta de piezas y la nota viajan en el diagnóstico para que el jefe las vea al cotizar
       const piezas = d.conceptos.filter((c) => c.tipo === 'refaccion').map((c) => `${c.cantidad} × ${c.descripcion}`);
       const texto = [d.texto.trim(), piezas.length ? `Propuesta: ${piezas.join(', ')}` : '', d.nota.trim() ? `Nota: ${d.nota.trim()}` : ''].filter(Boolean).join('\n');
       const minutos = minutosDe(d.tiempo);
+      // El nivel que eligió el técnico (o el que sugirió la IA); sin él, se deduce del tiempo
+      const nivelElegido = Object.entries(NIVELES_MANO_OBRA).find(([, nombre]) => nombre === d.nivel)?.[0];
       return this.accionBanco(folio, 'diagnosis', {
         outcome: 'repairable',
         diagnosis: texto.slice(0, 2000),
         failure_cause: d.causa ? d.causa.charAt(0).toUpperCase() + d.causa.slice(1, 120) : null,
         // Niveles del catálogo: 2 Bajo (≤ 1 h), 3 Medio (≤ 1 h 30), 4 Alto
-        labor_level_id: minutos <= 60 ? 2 : minutos <= 90 ? 3 : 4,
+        labor_level_id: nivelElegido ? Number(nivelElegido) : minutos <= 60 ? 2 : minutos <= 90 ? 3 : 4,
         estimated_minutes: Math.max(5, Math.min(2880, minutos)),
       });
     }

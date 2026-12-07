@@ -1,0 +1,116 @@
+<main class="columna">
+  <app-portal-marca />
+  <div class="encabezado">
+    <h1 class="titulo">¿Qué le pasa a tu equipo?</h1>
+    <p class="descripcion">Cuéntanos la falla y te damos una orientación de las causas probables y del tiempo de reparación. Es gratis y no te compromete.</p>
+  </div>
+
+  @if (!habilitada()) {
+    <p class="aviso aviso--advertencia" role="status">El pre-diagnóstico no está disponible por ahora. Llámanos o escríbenos y te ayudamos.</p>
+  } @else {
+  @if (resultado(); as r) {
+    <section class="resultado" aria-labelledby="titulo-resultado">
+      <h2 class="resultado__titulo" id="titulo-resultado"><span class="icono" style="--icono: url(assets/iconos/ia.svg)"></span>Pre-diagnóstico de tu {{ tipo().toLowerCase() }} {{ marca() }} {{ modelo() }}</h2>
+
+      @if (r.safety_warning) {
+        <p class="aviso aviso--error" role="alert"><strong>Importante:</strong> {{ r.safety_warning }}</p>
+      }
+
+      @for (f of r.faults; track i; let i = $index) {
+        <div class="causa">
+          <div class="causa__cabeza">
+            <span class="estado estado--{{ probabilidad[f.probability].tono }}">Probabilidad {{ probabilidad[f.probability].texto.toLowerCase() }}</span>
+          </div>
+          <p class="causa__texto">{{ f.description }}</p>
+          @if (f.parts.length || f.other_parts.length) {
+            <p class="causa__piezas-titulo">Podría necesitar:</p>
+            <ul class="causa__piezas">
+              @for (p of f.parts; track p.name) {
+                <li>{{ p.name }} <span class="estado estado--{{ p.available ? 'exito' : 'neutro' }}">{{ p.available ? 'Disponible en el taller' : 'Se pide al proveedor' }}</span></li>
+              }
+              @for (p of f.other_parts; track p) {
+                <li>{{ p }}</li>
+              }
+            </ul>
+          }
+        </div>
+      } @empty {
+        <p class="descripcion">No pudimos orientarte con esta descripción. Intenta explicar la falla con más detalle o acércate al taller.</p>
+      }
+
+      @if (r.estimated_minutes) {
+        <p class="tiempo">Tiempo aproximado de reparación: <strong>{{ textoMinutos(r.estimated_minutes) }}</strong> (una vez autorizado el presupuesto y con la pieza disponible).</p>
+      }
+
+      @if (r.advice.length) {
+        <div class="consejos">
+          <p class="causa__piezas-titulo">Mientras tanto:</p>
+          <ul>
+            @for (a of r.advice; track a) {
+              <li>{{ a }}</li>
+            }
+          </ul>
+        </div>
+      }
+
+      <p class="nota">{{ r.disclaimer }}</p>
+    </section>
+
+    <div class="acciones">
+      @if (chat(); as ruta) {
+        <a class="boton boton--primario boton--bloque" [routerLink]="ruta">Escribir al taller</a>
+      } @else {
+        <a class="boton boton--primario boton--bloque" [href]="'tel:' + telefono">Llamar al taller</a>
+      }
+      <button type="button" class="boton boton--contorno boton--bloque" (click)="otraConsulta()">Hacer otra consulta</button>
+    </div>
+  } @else {
+    <form class="formulario" (submit)="$event.preventDefault(); analizar()" novalidate>
+      <label class="campo">
+        <span class="campo__etiqueta">Tipo de equipo *</span>
+        <span class="campo__control">
+          <select class="campo__input campo__select" (change)="tipo.set($any($event.target).value)">
+            @for (t of tipos; track t) {
+              <option [value]="t" [selected]="t === tipo()">{{ t }}</option>
+            }
+          </select>
+        </span>
+      </label>
+      <div class="dos">
+        <label class="campo">
+          <span class="campo__etiqueta">Marca *</span>
+          <span class="campo__control" [class.campo__control--error]="intentado() && faltaMarca()">
+            <input class="campo__input" maxlength="60" placeholder="Samsung, Lenovo…" [value]="marca()" (input)="marca.set($any($event.target).value)" />
+          </span>
+          @if (intentado() && faltaMarca()) {
+            <span class="campo__error">Escribe la marca.</span>
+          }
+        </label>
+        <label class="campo">
+          <span class="campo__etiqueta">Modelo</span>
+          <span class="campo__control">
+            <input class="campo__input" maxlength="80" placeholder="Galaxy A52, Tab M10…" [value]="modelo()" (input)="modelo.set($any($event.target).value)" />
+          </span>
+        </label>
+      </div>
+      <label class="campo">
+        <span class="campo__etiqueta">¿Qué falla tiene? *</span>
+        <textarea class="campo__area" rows="4" maxlength="1000" placeholder="Ej. Se calienta y se apaga cuando lo pongo a cargar." [class.campo__area--error]="intentado() && faltaSintomas()" [value]="sintomas()" (input)="sintomas.set($any($event.target).value)"></textarea>
+        @if (intentado() && faltaSintomas()) {
+          <span class="campo__error">Describe la falla (al menos 10 caracteres).</span>
+        }
+      </label>
+      @if (error(); as mensaje) {
+        <p class="aviso aviso--error" role="alert">{{ mensaje }}</p>
+      }
+      <button type="submit" class="boton boton--primario boton--bloque" [disabled]="enviando()">
+        {{ enviando() ? 'Analizando… puede tardar hasta 30 s' : 'Obtener pre-diagnóstico' }}
+      </button>
+      <p class="nota">Orientación generada con inteligencia artificial; no incluye precios. El presupuesto lo recibes cuando el técnico revisa tu equipo.</p>
+    </form>
+  }
+  }
+
+  <a class="texto-enlace enlace-centro" routerLink="/portal/mis-equipos">Volver a mis equipos</a>
+  <app-portal-pie />
+</main>

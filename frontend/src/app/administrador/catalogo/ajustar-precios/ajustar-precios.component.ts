@@ -2,7 +2,6 @@ import { Component, HostListener, computed, inject, input, output, signal } from
 import { AuthService } from '../../../acceso/auth.service';
 import { formatearDinero } from '../../../compartido/formato';
 import { InventarioService, margen } from '../../../cajera/inventario/inventario.service';
-import { IVA } from '../../../cajera/inventario/inventario.datos';
 
 type Modo = 'porcentaje' | 'margen' | 'redondear';
 type Redondeo = 'ninguno' | 'cero' | 'nueve';
@@ -53,8 +52,8 @@ export class AjustarPreciosComponent {
       .map((p) => {
         let nuevo = p.precio;
         if (this.modo() === 'porcentaje') nuevo = p.precio * (1 + v / 100);
-        // Margen sobre el precio sin IVA: precio = costo / (1 − margen) × 1.16.
-        if (this.modo() === 'margen' && v < 100) nuevo = (p.costo / (1 - v / 100)) * (1 + IVA);
+        // Margen sobre el precio de venta: precio = costo / (1 − margen).
+        if (this.modo() === 'margen' && v < 100) nuevo = p.costo / (1 - v / 100);
         nuevo = redondearPrecio(nuevo, this.modo() === 'redondear' && this.redondeo() === 'ninguno' ? 'cero' : this.redondeo());
         return { p, nuevo, margen: margen(p.costo, nuevo).porcentaje };
       })

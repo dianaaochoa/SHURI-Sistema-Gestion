@@ -158,7 +158,7 @@ export class InicioAdminComponent {
 
     const conDescuento = this.ventas().filter((v) => v.estado !== 'cancelada' && new Date(v.fecha).getTime() >= this.hoy.getTime() && (v.descuento || v.lineas.some((l) => l.descuento)));
     if (conDescuento.length) {
-      const monto = conDescuento.reduce((s, v) => s + calcularTotales(v.lineas, v.descuento).descuento * 1.16, 0);
+      const monto = conDescuento.reduce((s, v) => s + calcularTotales(v.lineas, v.descuento).descuento, 0);
       avisos.push({ icono: 'menu/history', tono: 'info', titulo: 'Descuentos del día', detalle: `${conDescuento.length} · ${dinero(monto)} · máximo de caja ${this.permisos.descuentoCajera()}%`, accion: 'Bitácora', ruta: 'bitacora' });
     }
 

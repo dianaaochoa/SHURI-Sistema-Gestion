@@ -1,6 +1,6 @@
 /**
  * Datos de prueba de Inventario (C7), tomados de Figma C7.1–C7.7. Se reemplazan por la API.
- * Precio de venta con IVA incluido (como en el alta de producto C7.1); costo sin IVA.
+ * Precio de venta al cliente (no se cobra IVA); costo de compra sin IVA.
  */
 
 export const IVA = 0.16;
@@ -26,7 +26,7 @@ export interface ProductoInventario {
   codigoBarras: string;
   /** Costo unitario promedio, sin IVA. */
   costo: number;
-  /** Precio de venta con IVA incluido. */
+  /** Precio de venta al cliente. */
   precio: number;
   stock: number;
   /** Stock mínimo: al llegar a él se marca "Stock bajo". */

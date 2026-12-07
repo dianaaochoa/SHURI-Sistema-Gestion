@@ -4,7 +4,7 @@ import { formatearDinero } from '../../../compartido/formato';
 import { InventarioService, disponible } from '../../inventario/inventario.service';
 import { Producto } from '../catalogo.datos';
 import { DispositivosService } from '../dispositivos.service';
-import { IVA, VentaService } from '../venta.service';
+import { VentaService } from '../venta.service';
 
 const sinAcentos = (texto: string) =>
   texto
@@ -51,8 +51,8 @@ export class BarraBusquedaComponent {
         sku: p.sku,
         nombre: p.nombre,
         categoria: p.categoria,
-        // Inventario guarda el precio al público con IVA; el ticket va antes de IVA (sin redondear, para que el total cuadre).
-        precio: p.precio / (1 + IVA),
+        // El precio al público de Inventario es lo que se cobra (sin IVA aparte)
+        precio: p.precio,
         disponibles: disponible(p),
         codigoBarras: p.codigoBarras,
       }));
@@ -90,8 +90,8 @@ export class BarraBusquedaComponent {
     this.agregado.emit();
   }
 
-  protected venderComoTemporal(nombre: string, precioSinIva: number | null): void {
-    this.temporal.emit({ nombre, precio: precioSinIva === null ? null : Math.round(precioSinIva * (1 + IVA) * 100) / 100 });
+  protected venderComoTemporal(nombre: string, precio: number | null): void {
+    this.temporal.emit({ nombre, precio });
     this.limpiar();
   }
 

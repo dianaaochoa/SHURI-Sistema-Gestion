@@ -106,7 +106,7 @@ export class DetalleCorteComponent implements OnInit {
   protected readonly descuentos = computed(() => {
     const con = this.ventasTurno().filter((v) => v.estado !== 'cancelada' && (v.descuento || v.lineas.some((l) => l.descuento)));
     if (!con.length) return 'Ninguno en este turno';
-    const monto = con.reduce((s, v) => s + calcularTotales(v.lineas, v.descuento).descuento * 1.16, 0);
+    const monto = con.reduce((s, v) => s + calcularTotales(v.lineas, v.descuento).descuento, 0);
     const mayor = con
       .map((v) => ({ folio: v.folio, pct: v.descuento?.modo === '%' ? v.descuento.valor : Math.max(0, ...v.lineas.map((l) => l.descuento)) }))
       .sort((a, b) => b.pct - a.pct)[0];

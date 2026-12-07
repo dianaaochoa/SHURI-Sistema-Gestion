@@ -28,6 +28,37 @@
 
       <section class="panel conceptos" aria-labelledby="titulo-conceptos">
         <h2 class="panel__titulo" id="titulo-conceptos"><span class="icono" style="--icono: url(assets/menu/receipt.svg)"></span>Conceptos del presupuesto</h2>
+        @if (conIa()) {
+          <div class="ia">
+            <div class="ia__fila">
+              <p class="ia__texto">
+                @if (borrador(); as b) {
+                  <strong>Borrador de IA aplicado</strong> · total sugerido {{ dinero(b.total) }}. Revísalo antes de enviar.
+                } @else {
+                  La IA arma las piezas y la mano de obra con el diagnóstico; los precios salen del catálogo.
+                }
+              </p>
+              <span class="ia__acciones">
+                @if (borrador()) {
+                  <button type="button" class="enlace" (click)="deshacerBorrador()">Deshacer</button>
+                }
+                <button type="button" class="boton boton--contorno boton--32" [disabled]="generando()" (click)="generarBorrador()">
+                  <span class="icono" style="--icono: url(assets/iconos/ia.svg)"></span>{{ generando() ? 'Generando… hasta 30 s' : borrador() ? 'Volver a generar' : 'Generar borrador con IA' }}
+                </button>
+              </span>
+            </div>
+            @if (errorIa(); as mensaje) {
+              <p class="aviso aviso--error" role="alert">{{ mensaje }}</p>
+            }
+            @if (borrador()?.warnings?.length) {
+              <ul class="ia__avisos" role="status">
+                @for (w of borrador()!.warnings; track w) {
+                  <li>{{ w }}</li>
+                }
+              </ul>
+            }
+          </div>
+        }
         <div class="tabla">
           <table>
             <thead>
@@ -85,7 +116,7 @@
       @if (error(); as mensaje) {
         <p class="aviso aviso--error" role="alert"><img src="assets/pdv/alert-peligro.svg" width="14" height="14" alt="" />No se envió el presupuesto: {{ mensaje }}</p>
       }
-      <app-resumen-cotizacion [orden]="orden()" [conceptos]="conceptos()" [enviando]="enviando()" (enviar)="enviar($event)" (regresar)="regresar.emit()" />
+      <app-resumen-cotizacion [orden]="orden()" [conceptos]="conceptos()" [enviando]="enviando()" [mensajeSugerido]="mensajeIa()" (enviar)="enviar($event)" (regresar)="regresar.emit()" />
     </div>
   </div>
 </div>

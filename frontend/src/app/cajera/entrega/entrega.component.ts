@@ -182,7 +182,7 @@ export class EntregaComponent {
     this.recoge.set(recoge);
   }
 
-  /** Total de la factura: lo que se cobra en total por el trabajo (IVA incluido). */
+  /** Total de la factura: lo que se cobra en total por el trabajo. */
   protected dineroSaldo(orden: Orden): number {
     return orden.presupuesto?.total ?? saldo(orden);
   }

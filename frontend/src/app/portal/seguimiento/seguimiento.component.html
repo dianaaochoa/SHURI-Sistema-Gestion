@@ -86,8 +86,7 @@
             }
             <p class="dato"><span>Refacciones</span><strong>{{ p.refacciones }}</strong></p>
             <p class="dato"><span>Mano de obra</span><strong>{{ p.manoObra }}</strong></p>
-            <p class="dato"><span>Total · IVA incluido</span><strong>{{ p.total }}</strong></p>
-            <p class="dato"><span>{{ p.base }}</span></p>
+            <p class="dato"><span>Total</span><strong>{{ p.total }}</strong></p>
             <p class="dato"><span>Anticipo recibido</span><strong>− {{ v.anticipo }}</strong></p>
             <p class="restante"><span>Restante<small>MXN</small></span><strong>{{ v.restante }}</strong></p>
             <p class="tenue">{{ p.vigencia }}</p>
@@ -102,8 +101,7 @@
             @if (fotosDe('adicional').length) {
               <app-fotos-orden [fotos]="fotosDe('adicional')" [tamano]="64" />
             }
-            <p class="dato"><span>Adicional · IVA incluido</span><strong>{{ a.monto }}</strong></p>
-            <p class="dato"><span>{{ a.base }}</span></p>
+            <p class="dato"><span>Adicional</span><strong>{{ a.monto }}</strong></p>
             <p class="dato"><span>Ya autorizado{{ v.presupuesto?.aprobado ? ' (' + v.presupuesto?.aprobado + ')' : '' }}</span><strong>{{ a.autorizado }}</strong></p>
             <p class="restante"><span>Nuevo total<small>MXN</small></span><strong>{{ a.nuevo }}</strong></p>
           </section>
@@ -119,8 +117,7 @@
         @if (v.presupuesto; as p) {
           <section class="tarjeta">
             <p class="tarjeta__titulo">Presupuesto autorizado</p>
-            <p class="dato"><span>Total · IVA incluido</span><strong>{{ p.total }}</strong></p>
-            <p class="dato"><span>{{ p.base }}</span></p>
+            <p class="dato"><span>Total</span><strong>{{ p.total }}</strong></p>
             <p class="dato"><span>Anticipo recibido</span><strong>− {{ v.anticipo }}</strong></p>
             <p class="restante"><span>Restante<small>MXN</small></span><strong>{{ v.restante }}</strong></p>
           </section>
@@ -139,8 +136,7 @@
         <section class="tarjeta">
           <p class="tarjeta__titulo">Importe pendiente de entrega</p>
           @if (v.presupuesto; as p) {
-            <p class="dato"><span>Total · IVA incluido</span><strong>{{ p.total }}</strong></p>
-            <p class="dato"><span>{{ p.base }}</span></p>
+            <p class="dato"><span>Total</span><strong>{{ p.total }}</strong></p>
           }
           <p class="dato"><span>Anticipo recibido</span><strong>− {{ v.anticipo }}</strong></p>
           <p class="restante"><span>Restante<small>MXN</small></span><strong>{{ v.restante }}</strong></p>

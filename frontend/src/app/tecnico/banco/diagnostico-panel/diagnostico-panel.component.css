@@ -2,6 +2,7 @@
 .diagnostico { flex: 1; }
 .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .campo__control { gap: 8px; }
+.aviso-ia { margin: 0; font-size: 12px; color: var(--color-advertencia); }
 .pieza__texto > span { display: flex; align-items: center; gap: 8px; }
 .cantidad { display: flex; align-items: center; gap: 8px; }
 .cantidad button { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: var(--color-primario-suave); font: 600 13px var(--fuente); color: var(--color-primario); cursor: pointer; }

@@ -108,9 +108,8 @@ class ServiceOrderService
             throw ValidationException::withMessages(['deposit' => 'Abre tu turno de caja para cobrar el anticipo.']);
         }
 
-        // El anticipo ya trae el IVA incluido: se separa para el ticket
-        $rate = (float) $this->settings->get('tax_rate', 16) / 100;
-        $subtotal = round($amount / (1 + $rate), 2);
+        // Sin IVA: el anticipo se registra completo
+        $subtotal = round($amount, 2);
 
         $sale = Sale::create([
             'folio' => $this->folios->next('sale'),
@@ -120,7 +119,7 @@ class ServiceOrderService
             'customer_id' => $order->customer_id,
             'subtotal' => $subtotal,
             'discount' => 0,
-            'tax' => round($amount - $subtotal, 2),
+            'tax' => 0,
             'status' => 'paid',
             'receipt_type' => 'ticket',
             'paid_at' => now(),

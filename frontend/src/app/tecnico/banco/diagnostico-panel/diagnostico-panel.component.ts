@@ -9,6 +9,8 @@ import { OrdenesService } from '../../../cajera/ordenes/ordenes.service';
 import { evidenciasDe } from '../../../cajera/ordenes/ordenes.service';
 import { AuthService } from '../../../acceso/auth.service';
 import { FotosOrdenComponent } from '../../../compartido/fotos-orden/fotos-orden.component';
+import { AsistenteIaService } from '../../../compartido/asistente-ia/asistente-ia.service';
+import { AsistenteDiagnosticoComponent, DiagnosticoSugerido } from '../asistente-diagnostico/asistente-diagnostico.component';
 
 export interface DiagnosticoEnviado {
   texto: string;
@@ -18,7 +20,19 @@ export interface DiagnosticoEnviado {
   tiempo: string;
   nota: string;
   conceptos: Concepto[];
+  /** Nivel de mano de obra elegido: "bajo" | "medio" | "alto" */
+  nivel?: string;
 }
+
+/** Causa libre de la IA ("Humedad en el puerto") → opción del select de causas. */
+const CAUSA_POR_PALABRA: [RegExp, string][] = [
+  [/golpe|ca[ií]da|impacto/i, 'Golpe / caída'],
+  [/humedad|l[ií]quido|agua|sulfat|oxid/i, 'Humedad'],
+  [/desgaste|degrad|uso prolongado|vida [uú]til/i, 'Desgaste por uso'],
+  [/f[aá]brica|defecto/i, 'Falla de fábrica'],
+  [/mal uso|cargador no original|manipul/i, 'Mal uso'],
+  [/reparaci[oó]n previa|reparaci[oó]n anterior/i, 'Reparación previa'],
+];
 
 const CAUSAS = ['Golpe / caída', 'Humedad', 'Desgaste por uso', 'Falla de fábrica', 'Mal uso', 'Reparación previa', 'Otra'];
 const DIFICULTADES = ['Baja', 'Media', 'Alta'];
@@ -38,7 +52,7 @@ interface Pieza {
 @Component({
   selector: 'app-diagnostico-panel',
   standalone: true,
-  imports: [FichaEquipoComponent, FotosOrdenComponent, BuscarPiezaComponent],
+  imports: [FichaEquipoComponent, FotosOrdenComponent, BuscarPiezaComponent, AsistenteDiagnosticoComponent],
   templateUrl: './diagnostico-panel.component.html',
   styleUrls: ['../banco-comun.css', './diagnostico-panel.component.css'],
 })
@@ -47,8 +61,14 @@ export class DiagnosticoPanelComponent {
   private readonly configuracion = inject(ConfiguracionTallerService);
 
   private readonly ordenes = inject(OrdenesService);
+  private readonly ia = inject(AsistenteIaService);
   private readonly nombre = inject(AuthService).sesion()?.nombre ?? '';
   readonly orden = input.required<Orden>();
+
+  /** El asistente solo aparece con órdenes reales de la API y la IA configurada en el servidor. */
+  protected readonly conIa = computed(() => this.ia.habilitado() && this.ordenes.conApi());
+  /** Piezas sugeridas que no están en el inventario cargado (no se pudieron agregar). */
+  protected readonly piezasNoEncontradas = signal<string[]>([]);
 
   /** Fotos del técnico de esta etapa: se guardan en la orden en cuanto se toman. */
   protected readonly evidencias = computed(() => evidenciasDe(this.orden(), 'diagnostico'));
@@ -107,6 +127,27 @@ export class DiagnosticoPanelComponent {
     this.tiempo.set(MANO_OBRA.find((m) => m.id === id)?.tiempo ?? this.tiempo());
   }
 
+  /** Pasa al formulario la falla que eligió el técnico en el asistente; él la corrige antes de enviar. */
+  protected usarSugerencia(s: DiagnosticoSugerido): void {
+    this.falla.set(s.texto);
+    if (s.causa) this.causa.set(CAUSA_POR_PALABRA.find(([patron]) => patron.test(s.causa!))?.[1] ?? 'Otra');
+    if (s.nivel && MANO_OBRA.some((m) => m.id === s.nivel)) {
+      this.elegirNivel(s.nivel);
+      this.dificultad.set(s.nivel === 'bajo' ? 'Baja' : s.nivel === 'alto' ? 'Alta' : 'Media');
+    }
+    if (s.tiempo) this.tiempo.set(s.tiempo);
+
+    const faltantes: string[] = [];
+    const piezas: Pieza[] = [];
+    for (const p of s.piezas) {
+      const producto = this.inventario.buscar(p.sku);
+      if (producto) piezas.push({ producto, cantidad: p.cantidad });
+      else faltantes.push(p.sku);
+    }
+    this.piezas.set(piezas);
+    this.piezasNoEncontradas.set(faltantes);
+  }
+
   protected mandar(): void {
     this.intentado.set(true);
     if (this.faltaFalla()) return;
@@ -118,6 +159,6 @@ export class DiagnosticoPanelComponent {
     ];
     const texto = this.falla().trim();
     const resumen = texto.split(/[.:;]/)[0].trim().slice(0, 70);
-    this.enviar.emit({ texto, resumen, causa: this.causa().toLowerCase(), dificultad: this.dificultad().toLowerCase(), tiempo: this.tiempo().trim(), nota: this.nota(), conceptos });
+    this.enviar.emit({ texto, resumen, causa: this.causa().toLowerCase(), dificultad: this.dificultad().toLowerCase(), tiempo: this.tiempo().trim(), nota: this.nota(), conceptos, nivel: nivel.id });
   }
 }

@@ -159,7 +159,7 @@ export class EstadisticasService {
       if (!v.orden) {
         for (const l of v.lineas) {
           const actual = d.productos[l.nombre] ?? { piezas: 0, ingresos: 0 };
-          d.productos[l.nombre] = { piezas: actual.piezas + l.cantidad, ingresos: actual.ingresos + redondear(l.precio * l.cantidad * (1 - l.descuento / 100) * 1.16) };
+          d.productos[l.nombre] = { piezas: actual.piezas + l.cantidad, ingresos: actual.ingresos + redondear(l.precio * l.cantidad * (1 - l.descuento / 100)) };
         }
       }
       if (v.metodo === 'mixto') for (const p of v.partes ?? []) d.metodos[p.metodo] += p.monto ?? 0;
@@ -193,7 +193,7 @@ export class EstadisticasService {
       for (const l of v.lineas) {
         const nombre = NOMBRE_POR_SKU[l.sku] ?? l.nombre;
         const actual = d.productos[nombre] ?? { piezas: 0, ingresos: 0 };
-        d.productos[nombre] = { piezas: actual.piezas + l.cantidad, ingresos: actual.ingresos + redondear(l.precio * l.cantidad * (1 - l.descuento / 100) * 1.16) };
+        d.productos[nombre] = { piezas: actual.piezas + l.cantidad, ingresos: actual.ingresos + redondear(l.precio * l.cantidad * (1 - l.descuento / 100)) };
       }
       if (v.metodo === 'mixto') for (const p of v.partes ?? []) d.metodos[p.metodo] += p.monto ?? 0;
       else d.metodos[v.metodo] += total;

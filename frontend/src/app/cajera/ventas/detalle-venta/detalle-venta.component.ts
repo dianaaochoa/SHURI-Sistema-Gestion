@@ -41,7 +41,6 @@ export function fechaVenta(iso: string): string {
       </p>
     }
     <p class="detalle__fila detalle__fila--tenue"><span>Subtotal</span><strong>{{ dinero(v.subtotal) }}</strong></p>
-    <p class="detalle__fila detalle__fila--tenue"><span>IVA 16 %</span><strong>{{ dinero(v.iva) }}</strong></p>
     <p class="detalle__fila detalle__total"><span>Total</span><strong>{{ dinero(v.total) }}</strong></p>
     <p class="detalle__fila detalle__fila--tenue"><span>{{ pago().etiqueta }}</span><strong>{{ pago().valor }}</strong></p>
 

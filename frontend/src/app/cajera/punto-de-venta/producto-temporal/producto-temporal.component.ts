@@ -48,7 +48,7 @@ import { ProductoTemporal } from '../venta.service';
             </div>
           </div>
           <div class="campo">
-            <label class="campo__etiqueta" for="tmp-precio">Precio de venta (IVA incl.) *</label>
+            <label class="campo__etiqueta" for="tmp-precio">Precio de venta *</label>
             <div class="campo__control campo__control--40" [class.campo__control--error]="intento() && !precio()">
               <input id="tmp-precio" class="campo__input" inputmode="decimal" placeholder="$0.00" [value]="precio() ?? ''" (input)="precio.set(numero($any($event.target).value))" />
             </div>
@@ -177,7 +177,7 @@ export class ProductoTemporalComponent implements AfterViewInit {
     this.agregado.emit({
       nombre: this.nombre().trim(),
       cantidad: this.cantidad(),
-      precioConIva: precio,
+      precio,
       costo: this.costo(),
       categoria: this.categoria,
       nota: this.nota.trim(),

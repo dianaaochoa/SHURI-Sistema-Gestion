@@ -57,7 +57,17 @@ interface ClienteApi {
   has_security_question: boolean;
 }
 
-type OrdenPortalApi = OrdenApi & { rating?: { stars: number; tags: string[]; comment: string | null; rated_at: string } | null };
+/** Respuesta de POST /portal/ai/pre-diagnosis (sin precios ni existencias exactas). */
+export interface PreDiagnostico {
+  suggestion_id: number;
+  faults: { description: string; probability: 'high' | 'medium' | 'low'; parts: { name: string; available: boolean }[]; other_parts: string[] }[];
+  estimated_minutes: number | null;
+  advice: string[];
+  safety_warning: string | null;
+  disclaimer: string;
+}
+
+type OrdenPortalApi =OrdenApi & { rating?: { stars: number; tags: string[]; comment: string | null; rated_at: string } | null };
 
 const diaMes = (iso: string) => {
   const f = new Date(iso);
@@ -117,9 +127,22 @@ export class PortalService {
     ),
   );
 
+  /** true si el taller tiene la IA configurada (GET /portal/ai/status): muestra el pre-diagnóstico. */
+  readonly iaHabilitada = signal(false);
+
+  /** Pre-diagnóstico orientativo con IA (POST /portal/ai/pre-diagnosis): sin precios. */
+  preDiagnostico(datos: { tipo: string; marca: string; modelo: string; sintomas: string }): Observable<{ ok: true; datos: PreDiagnostico } | { ok: false; mensaje: string }> {
+    const cuerpo = { device_type: datos.tipo, brand: datos.marca.trim(), model: datos.modelo.trim() || null, symptoms: datos.sintomas.trim() };
+    return this.http.post<{ data: PreDiagnostico }>(`${this.api}/ai/pre-diagnosis`, cuerpo).pipe(
+      map((r) => ({ ok: true as const, datos: r.data })),
+      catchError((e) => of({ ok: false as const, mensaje: mensajeDeError(e) })),
+    );
+  }
+
   /** GET /portal/me y GET /portal/orders?include=detail */
   cargar(): void {
     this.cargando.set(true);
+    this.http.get<{ data: { enabled: boolean } }>(`${this.api}/ai/status`).subscribe({ next: (r) => this.iaHabilitada.set(r.data.enabled), error: () => this.iaHabilitada.set(false) });
     this.http.get<{ data: ClienteApi }>(`${this.api}/me`).subscribe({ next: (r) => this.datosCliente.set(r.data), error: () => undefined });
     this.http.get<{ data: OrdenPortalApi[] }>(`${this.api}/orders`, { params: { include: 'detail' } }).subscribe({
       next: (r) => {
